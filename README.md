@@ -22,15 +22,15 @@ With `js/config.js` left empty the site runs in **demo mode**: no login, plans s
 5. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key** into `js/config.js`. The anon key is meant to be public; row-level security keeps each user's data private.
 
 ### 2. GitHub Pages (hosting)
-1. Push this folder to a GitHub repo.
+1. The code lives in `pkiel/sofl-dpv-planner`. GitHub Pages on a free account needs the repo to be public (Settings → General → Danger Zone → Change visibility). Nothing secret is in the code.
 2. Repo **Settings → Pages**: Source = *Deploy from a branch*, Branch = `main`, folder = `/ (root)`.
 
 ### 3. Your domain
-1. At your domain registrar, add a **CNAME** record: name `dive`, value `<your-github-username>.github.io`.
-2. Back in **Settings → Pages → Custom domain**, enter `dive.yourdomain.com`, save, and tick **Enforce HTTPS** once it's offered.
+1. At your domain registrar, add a **CNAME** record: name `dive`, value `pkiel.github.io`.
+2. Back in **Settings → Pages → Custom domain**, enter `dive.patrickmkiel.com`, save, and tick **Enforce HTTPS** once it's offered.
 
 ## Giving people access
-- **Invite link:** share `https://dive.yourdomain.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
+- **Invite link:** share `https://dive.patrickmkiel.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
 - **Add someone yourself:** Supabase **Authentication → Users → Add user → Create new user**, tick *Auto Confirm User*, and send them the password. Or use **Invite user** and they'll get an email to set a password.
 - **More codes** (SQL Editor):
   ```sql
