@@ -84,7 +84,7 @@ select.tool { padding-right: 1.4rem; }
 .tool.speed { display: flex; align-items: center; gap: .25rem; color: var(--muted); font-weight: 500; }
 .tool.speed input { width: 3.6rem; padding: .25rem .35rem; border-radius: 6px; }
 .tool-hint { font-size: .75rem; color: var(--accent); padding-right: .4rem; }
-.flash { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 16px); background: var(--ink); color: #fff; padding: .5rem .9rem; border-radius: 999px; font-size: .85rem; opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 1000; }
+.flash { position: absolute; left: 50%; bottom: 64px; transform: translate(-50%, 16px); background: var(--ink); color: #fff; padding: .5rem .9rem; border-radius: 999px; font-size: .85rem; opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 1000; }
 .flash.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* Leaflet polish */
@@ -97,7 +97,7 @@ select.tool { padding-right: 1.4rem; }
 .leaflet-container .leaflet-control-attribution { font-size: 10px; background: rgba(255,255,255,.75); }
 .wp { background: var(--ink); color: #fff; border: 2px solid #fff; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .pk { background: #2563eb; color: #fff; border: 2px solid #fff; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 11px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-.coral-pin { display: grid; place-items: center; border-radius: 50%; background: #db2777; color: #fff; font: 700 10px var(--font); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.wp.start { background: var(--accent); }
 .pop-title { font-weight: 600; font-size: .95rem; margin-bottom: .15rem; }
 .pop-sub { color: var(--muted); font-size: .78rem; margin-bottom: .45rem; }
 .pop-list { margin: .3rem 0; padding-left: 1rem; }
@@ -245,3 +245,47 @@ li.ret .leg-n { background: var(--muted); }
 .leg-to { margin: .15rem 0 0 calc(20px + .7rem); font-size: .84rem; }
 .leg-meta { margin-left: calc(20px + .7rem); font-size: .75rem; color: var(--muted); }
 .panel h2 { font-size: .92rem; font-weight: 600; margin: 1rem 0 .4rem; }
+
+/* Depth contours from NOAA charts are black lines; flip them to white over satellite. */
+.contours { filter: invert(1); }
+
+/* Directions: Google-Maps-style stop list */
+.start-seg { margin-bottom: .4rem; }
+#start-hint { margin: .2rem 0 .6rem; }
+.stops { list-style: none; margin: 0; padding: 0; position: relative; }
+.stops::before { content: ""; position: absolute; left: 33px; top: 18px; bottom: 18px; border-left: 2px dotted var(--line); }
+.stop { display: flex; align-items: center; gap: .45rem; padding: .25rem 0; position: relative; background: var(--surface); border-radius: 8px; }
+.stop.dragging { opacity: .4; }
+.stop.over { box-shadow: 0 -2px 0 var(--accent); }
+.stop .grip { width: 14px; color: var(--muted); cursor: grab; font-size: .8rem; letter-spacing: -2px; user-select: none; text-align: center; }
+.stop .stop-name { flex: 1; height: 34px; padding: 0 .6rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: .88rem; background: var(--surface); }
+.stop .stop-name:focus { border-color: var(--accent); outline: none; }
+.stop .x { width: 28px; height: 28px; border: 0; background: none; color: var(--muted); font-size: 1.15rem; border-radius: 6px; cursor: pointer; }
+.stop .x:hover { background: var(--line-2); color: var(--ink); }
+.dot { position: relative; z-index: 1; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: #fff; font: 700 11px var(--font); border: 2px solid var(--surface); }
+.dot.start { background: var(--accent); }
+.dot.add { background: var(--surface); color: var(--accent); border: 1.5px dashed var(--accent); }
+.add-stop { display: flex; align-items: center; gap: .45rem; padding: .25rem 0 .25rem 21px; position: relative; flex-wrap: wrap; }
+.add-stop input { flex: 1; height: 34px; padding: 0 .6rem; border: 1px dashed var(--line); border-radius: 8px; font: inherit; font-size: .88rem; }
+.add-stop .search-results { position: absolute; left: 50px; right: 0; top: 40px; z-index: 50; }
+.sub-title { font-weight: 600; font-size: .82rem; margin: .8rem 0 .3rem; }
+.sub-title .muted { font-weight: 400; }
+.entries, .poi-list { list-style: none; margin: 0; padding: 0; }
+.entries li, .poi-list li { display: flex; align-items: center; gap: .55rem; padding: .45rem 0; border-bottom: 1px solid var(--line-2); font-size: .85rem; }
+.entries li > div, .poi-main { flex: 1; min-width: 0; }
+.pill.best { background: #dcfce7; color: #166534; }
+.poi-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.poi-dot.wreck, .lg.wreck { background: #6b7280; }
+.poi-dot.reef, .lg.reef { background: #dc2626; }
+.poi-dot.coral, .lg.coral { background: #16a34a; }
+
+/* Horizontal map legend */
+.legend { position: absolute; z-index: 900; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 1rem; align-items: center; background: rgba(255,255,255,.94); backdrop-filter: blur(6px); padding: .45rem .9rem; border-radius: 999px; box-shadow: 0 2px 10px rgba(15,23,42,.15); font-size: .75rem; color: var(--ink-2); white-space: nowrap; max-width: calc(100% - 140px); overflow-x: auto; }
+.legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.lg { display: inline-grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.15); font-style: normal; }
+.lg.site { background: #0e7490; }
+.lg.pk { width: 15px; height: 15px; border-radius: 4px; background: #2563eb; color: #fff; font: 800 9px var(--font); }
+.lg.stop { width: 16px; height: 16px; background: var(--ink); color: #fff; font: 700 9px var(--font); }
+.leaflet-bottom.leaflet-left .leaflet-control-scale { margin-bottom: 14px; }
+@media (max-width: 900px) { .legend { bottom: 8px; gap: .6rem; max-width: calc(100% - 20px); } }
+@media print { .legend, .start-seg, .add-stop, #entry-suggest, .stop .x, .stop .grip, [data-poi] { display: none !important; } .stop .stop-name { border: 0; } }

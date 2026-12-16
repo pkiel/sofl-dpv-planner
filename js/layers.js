@@ -4,6 +4,8 @@
 //  - NOAA NCEI bathymetry (the data behind NOAA's Bathymetric Data Viewer)
 //  - Esri Ocean / Imagery basemaps, OpenStreetMap
 
+import { distanceFt } from "./geo.js";
+
 export const SERVICES = {
   reefMap: "https://gis.myfwc.com/hosting/rest/services/Projects_FWC/UnifiedReefMapProject_v2_2/MapServer",
   reefHabitatLayer: 7, // Unified Reef Map Level 1 polygons
@@ -57,6 +59,12 @@ export function makeReefLayer() {
 export function makeBathyLayer() {
   return arcgis(SERVICES.bathyShade, {},
     { opacity: 0.6, maxZoom: 19, attribution: "Bathymetry: NOAA NCEI" });
+}
+
+// Depth contour lines from NOAA nautical charts (drawn black by the service; CSS turns them white).
+export function makeContourLayer() {
+  return arcgis(`${"https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect"}/enc_approach/MapServer`, { layers: "show:108" },
+    { opacity: 0.85, maxZoom: 19, minZoom: 11, className: "contours", attribution: "Depth contours: NOAA ENC" });
 }
 
 async function getJSON(url) {
@@ -115,18 +123,56 @@ export async function habitatsAlong(points) {
 }
 
 // ---------- Depth ----------
-// Returns depth in feet (positive down), or null if the bathymetry service has no value / is down.
-export async function depthAt(lat, lon) {
-  try {
+// Depth in feet (positive down) or null. Tries NOAA NCEI bathymetry first, then the nearest
+// soundings on NOAA's electronic nautical charts (harbor, approach, then coastal scale).
+const ENC = "https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect";
+// Soundings get sparse offshore, so the coarser charts search a wider radius (meters).
+const SOUNDINGS = [["enc_harbour", 76, 350], ["enc_approach", 80, 1000], ["enc_coastal", 61, 3000]];
+export const DEPTH_CONTOURS = { base: `${ENC}/enc_approach/MapServer`, layers: "show:108" };
+
+async function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+}
+
+async function depthFromNcei(lat, lon) {
+  const q = new URLSearchParams({
+    geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
+    geometryType: "esriGeometryPoint", returnGeometry: "false", returnCatalogItems: "false", f: "json"
+  });
+  const j = await getJSON(`${SERVICES.bathyDepth}/identify?${q}`);
+  const v = parseFloat(j.value);
+  if (!isFinite(v)) throw new Error("no value");
+  return v < 0 ? -v * 3.28084 : 0;
+}
+
+async function depthFromCharts(lat, lon) {
+  for (const [svc, id, radius] of SOUNDINGS) {
     const q = new URLSearchParams({
-      geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
-      geometryType: "esriGeometryPoint", returnGeometry: "false", returnCatalogItems: "false", f: "json"
+      geometry: `${lon},${lat}`, geometryType: "esriGeometryPoint", inSR: "4326", outSR: "4326",
+      distance: String(radius), units: "esriSRUnit_Meter", outFields: "Z", returnGeometry: "true", f: "json"
     });
-    const j = await getJSON(`${SERVICES.bathyDepth}/identify?${q}`);
-    const v = parseFloat(j.value);
-    if (!isFinite(v)) return null;
-    return v < 0 ? -v * 3.28084 : 0; // meters (negative below sea level) to feet
-  } catch { return null; }
+    const j = await getJSON(`${ENC}/${svc}/MapServer/${id}/query?${q}`).catch(() => null);
+    const pts = (j?.features || []).filter(f => f.attributes.Z != null)
+      .map(f => ({ z: f.attributes.Z, d: distanceFt([lat, lon], [f.geometry.y, f.geometry.x]) }))
+      .sort((a, b) => a.d - b.d).slice(0, 4);
+    if (!pts.length) continue;
+    // Inverse-distance weighted average of the closest soundings (meters to feet).
+    let w = 0, sum = 0;
+    for (const p of pts) { const k = 1 / Math.max(p.d, 20) ** 2; w += k; sum += k * p.z; }
+    return Math.max(0, (sum / w) * 3.28084);
+  }
+  return null;
+}
+
+const depthCache = new Map();
+export async function depthAt(lat, lon) {
+  const key = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+  if (depthCache.has(key)) return depthCache.get(key);
+  let d = null;
+  try { d = await withTimeout(depthFromNcei(lat, lon), 3000); }
+  catch { d = await depthFromCharts(lat, lon).catch(() => null); }
+  depthCache.set(key, d);
+  return d;
 }
 
 export { distanceFt, bearingTrue, distToSegmentFt } from "./geo.js";

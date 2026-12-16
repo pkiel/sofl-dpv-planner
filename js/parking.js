@@ -7,7 +7,7 @@ const OVERPASS = [
   "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
-async function overpass(query) {
+export async function overpass(query) {
   let lastErr;
   for (const url of OVERPASS) {
     try {
