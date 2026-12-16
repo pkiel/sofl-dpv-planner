@@ -125,7 +125,7 @@ function localDateStr(d = new Date()) {
 const route = { points: [], names: {}, markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
 const pkey = p => p.map(v => v.toFixed(5)).join(",");
 const wpName = p => route.names[pkey(p)];
-let reefsLayer, wreckLayer, parkingLayer, monitorLayer, acroLayer, interventionLayer;
+let reefsLayer, wreckLayer, parkingLayer, coralLayer;
 
 function startApp() {
   const sel = $("#site-select");
@@ -140,23 +140,20 @@ function startApp() {
 
   // Map and layers
   const bases = makeBaseLayers();
-  state.map = L.map("map", { layers: [bases.Satellite] }).setView([26.5, -80.05], 10);
+  state.map = L.map("map", { layers: [bases.Satellite], zoomControl: false }).setView([26.5, -80.05], 10);
+  L.control.zoom({ position: "bottomright" }).addTo(state.map);
   reefsLayer = makeReefLayer().addTo(state.map);
   const bathy = makeBathyLayer();
   wreckLayer = L.layerGroup().addTo(state.map);
   parkingLayer = L.layerGroup().addTo(state.map);
-  monitorLayer = L.layerGroup();
-  acroLayer = L.layerGroup().addTo(state.map);
-  interventionLayer = L.layerGroup();
+  coralLayer = L.layerGroup().addTo(state.map);
   L.control.layers(bases, {
     "Reef habitat (FWC Unified Reef Map)": reefsLayer,
     "Bathymetry (NOAA NCEI)": bathy,
     "Wrecks & artificial reefs (FWC)": wreckLayer,
-    "Staghorn & elkhorn coral sightings": acroLayer,
-    "Coral monitoring sites (SECREMP)": monitorLayer,
-    "Coral disease treatment sites": interventionLayer,
+    "Corals": coralLayer,
     "Parking (OpenStreetMap)": parkingLayer
-  }, { collapsed: window.innerWidth < 900 }).addTo(state.map);
+  }, { collapsed: true, position: "topright" }).addTo(state.map);
   L.control.scale({ imperial: true, metric: false }).addTo(state.map);
 
   SITES.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#0a6e8a", fillOpacity: 1 })
@@ -197,6 +194,8 @@ function startApp() {
   $("#suggest-text").oninput = e => applyParsed(parseRequest(e.target.value));
   $("#suggest-form").onsubmit = e => { e.preventDefault(); runSuggest(); };
 
+  wireSearch();
+  buildSearchIndex();
   selectSite(SITES[0]);
   renderPlan();
   refreshPlans();
@@ -245,7 +244,7 @@ async function onMapClick(e) {
 
 function setDrawing(on) {
   route.drawing = on;
-  $("#btn-draw").textContent = on ? "✅ Done drawing" : "✏️ Draw route";
+  $("#btn-draw").textContent = on ? "Done" : "Draw";
   $("#btn-draw").classList.toggle("active", on);
   $("#map").classList.toggle("drawing", on);
   $("#draw-hint").textContent = on ? "Tap the map to add waypoints." : "";
@@ -257,7 +256,7 @@ async function loadWrecks() {
     loadArtificialReefs(),
     fetch("data/wrecks.json").then(r => r.json()).then(j => j.wrecks.map(w => ({
       name: w.name, lat: w.lat, lon: w.lon, depthFt: w.depthFt, type: "Vessel", noaa: true,
-      material: w.category || (w.source === "NOAA AWOIS" ? "Historic wreck" : "Charted wreck"),
+      material: w.category || (w.source === "NOAA AWOIS" ? "Historic wreck" : "Shown on NOAA nautical charts"),
       description: [w.yearSunk && `Sunk ${w.yearSunk}`, w.notes].filter(Boolean).join(". "), source: w.source
     })))
   ]);
@@ -266,15 +265,16 @@ async function loadWrecks() {
   wreckLayer.clearLayers();
   for (const r of state.reefs) {
     const vessel = /vessel/i.test(r.type);
-    L.circleMarker([r.lat, r.lon], {
+    r.marker = L.circleMarker([r.lat, r.lon], {
       radius: r.noaa ? 5 : vessel ? 6 : 4, weight: 1.5, color: "#fff",
       fillColor: r.noaa ? "#6b4f3a" : vessel ? "#d9480f" : "#f59f00", fillOpacity: .95
-    }).bindPopup(() => popupWithAdd(`<strong>${esc(r.name)}</strong><br>${esc(r.material || r.type)}<br>
+    }).bindPopup(() => popupWithAdd(`<div class="pop-title">${esc(r.name)}</div><div class="pop-sub">${esc(r.material || r.type)}</div>
       ${r.depthFt ? `Depth ${fmt(r.depthFt)} ft` : "Depth: tap the map nearby for bathymetry"}${r.reliefFt ? `, relief ${fmt(r.reliefFt)} ft` : ""}<br>
       <span class="muted">${esc((r.description || "").slice(0, 280))}${r.deployed ? ` · deployed ${esc(r.deployed)}` : ""}<br>Source: ${esc(r.source || "FWC artificial reefs")}</span>`,
       [r.lat, r.lon], r.name)).addTo(wreckLayer);
   }
   renderRoute();
+  buildSearchIndex();
 }
 
 // Popup body with an "Add to route" button.
@@ -324,35 +324,121 @@ function useMyLocation() {
   }, () => flash("Couldn't get your location."), { enableHighAccuracy: true, timeout: 10000 });
 }
 
-// ---------- Coral ----------
+// ---------- Corals (one layer: staghorn/elkhorn sightings, monitoring sites, disease treatment sites) ----------
 async function loadCoral() {
-  try {
-    state.coral = await loadCoralData();
-    acroLayer.clearLayers(); monitorLayer.clearLayers();
-    for (const a of state.coral.acropora) {
-      L.circleMarker([a.lat, a.lon], { radius: 4, weight: 1, color: "#fff", fillColor: "#c026d3", fillOpacity: .9 })
-        .bindPopup(() => popupWithAdd(`<strong>${esc(a.species)}</strong><br><span class="muted">${esc(a.source)}${a.year && a.year !== "-" ? `, ${esc(a.year)}` : ""}</span>${a.notes ? `<br>${esc(a.notes)}` : ""}`, [a.lat, a.lon], a.species.split(" (")[0]))
-        .addTo(acroLayer);
-    }
-    for (const m of state.coral.monitoring) {
-      L.circleMarker([m.lat, m.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#16a34a", fillOpacity: .95 })
-        .bindPopup(() => popupWithAdd(`<strong>${esc(m.name)}</strong><br>SECREMP coral monitoring site${m.depthFt ? `, ${m.depthFt} ft` : ""}<br><span class="muted">Surveyed since ${esc(m.since)}</span>`, [m.lat, m.lon], m.name))
-        .addTo(monitorLayer);
-    }
-    renderRoute();
-  } catch (err) { console.warn("Coral data failed", err); }
-  try {
-    state.intervention = await loadInterventionSites();
-    interventionLayer.clearLayers();
-    for (const t of state.intervention) {
-      L.circleMarker([t.lat, t.lon], { radius: 5, weight: 1.5, color: "#fff", fillColor: "#0891b2", fillOpacity: .95 })
-        .bindPopup(() => popupWithAdd(`<strong>${esc(t.site)}</strong><br>Coral disease treatment site, ${esc(t.source)}<br>
-          ${t.treatments} treatment${t.treatments > 1 ? "s" : ""}, ${esc(t.years)}<br>
-          <span class="muted">${t.species.slice(0, 4).map(commonCoralName).map(esc).join("<br>")}</span>`, [t.lat, t.lon], t.site))
-        .addTo(interventionLayer);
-    }
-    renderRoute();
-  } catch (err) { console.warn("Intervention data failed", err); }
+  const [coral, treat] = await Promise.allSettled([loadCoralData(), loadInterventionSites()]);
+  state.coral = coral.value || { monitoring: [], acropora: [] };
+  state.intervention = treat.value || [];
+  if (coral.status === "rejected") console.warn("Coral data failed", coral.reason);
+  if (treat.status === "rejected") console.warn("Intervention data failed", treat.reason);
+  buildCoralClusters();
+  renderRoute();
+  buildSearchIndex();
+}
+
+// Group nearby coral records (about 200 m cells) so the map shows one "Corals" pin per spot.
+function buildCoralClusters() {
+  const cells = new Map(), cell = 0.002;
+  const add = (lat, lon, kind, rec) => {
+    const k = `${Math.round(lat / cell)},${Math.round(lon / cell)}`;
+    if (!cells.has(k)) cells.set(k, { pts: [], acro: [], treat: [], mon: [] });
+    const c = cells.get(k); c.pts.push([lat, lon]); c[kind].push(rec);
+  };
+  for (const a of state.coral.acropora) add(a.lat, a.lon, "acro", a);
+  for (const t of state.intervention) add(t.lat, t.lon, "treat", t);
+  for (const m of state.coral.monitoring) add(m.lat, m.lon, "mon", m);
+  state.coralClusters = [...cells.values()].map(c => {
+    const lat = c.pts.reduce((s, p) => s + p[0], 0) / c.pts.length, lon = c.pts.reduce((s, p) => s + p[1], 0) / c.pts.length;
+    const name = c.mon[0]?.name || c.treat[0]?.site || (c.acro.length ? "Staghorn & elkhorn" : "Corals");
+    return { ...c, lat, lon, name, count: c.acro.length + c.treat.length + c.mon.length };
+  });
+  coralLayer.clearLayers();
+  for (const c of state.coralClusters) {
+    const size = c.count > 9 ? 26 : c.count > 1 ? 22 : 14;
+    c.marker = L.marker([c.lat, c.lon], {
+      icon: L.divIcon({ className: "coral-pin", html: c.count > 1 ? String(c.count) : "", iconSize: [size, size] }),
+      title: c.name
+    }).bindPopup(() => popupWithAdd(coralPopupHtml(c), [c.lat, c.lon], c.name), { maxWidth: 320 }).addTo(coralLayer);
+  }
+}
+
+function coralPopupHtml(c) {
+  const parts = [`<div class="pop-title">${esc(c.name)}</div><div class="pop-sub">Corals · ${c.count} record${c.count > 1 ? "s" : ""} here</div>`];
+  if (c.mon.length) parts.push(`<div class="pop-group"><strong>Long-term monitoring</strong><ul class="pop-list">` +
+    c.mon.map(m => `<li>${esc(m.name)}${m.depthFt ? `, ${m.depthFt} ft` : ""}, surveyed since ${esc(m.since)} (SECREMP)</li>`).join("") +
+    `</ul><span class="muted">Avoid the permanent pins and transect markers.</span></div>`);
+  if (c.treat.length) {
+    const species = [...new Set(c.treat.flatMap(t => t.species))].slice(0, 4).map(sp => commonCoralName(sp).split(" (")[0]);
+    parts.push(`<div class="pop-group"><strong>Disease treatment</strong><ul class="pop-list">` +
+      c.treat.map(t => `<li>${esc(t.site)}: ${t.treatments} treatment${t.treatments > 1 ? "s" : ""}, ${esc(t.years)} (${esc(t.source)})</li>`).join("") +
+      `</ul>${species.length ? `<span class="muted">Large colonies such as ${esc(species.join(", "))}. Look for numbered tags.</span>` : ""}</div>`);
+  }
+  if (c.acro.length) {
+    const sp = [...new Set(c.acro.flatMap(a => a.species.split(", ")))];
+    const years = c.acro.map(a => parseInt(a.year)).filter(Boolean);
+    const sources = [...new Set(c.acro.map(a => a.source))].slice(0, 3);
+    const notes = c.acro.map(a => a.notes).filter(Boolean).slice(0, 2);
+    parts.push(`<div class="pop-group"><strong>${c.acro.length} staghorn/elkhorn record${c.acro.length > 1 ? "s" : ""}</strong><br>
+      ${esc(sp.join(", "))}${years.length ? `<br><span class="muted">${Math.min(...years)}${Math.max(...years) !== Math.min(...years) ? `–${Math.max(...years)}` : ""} · ${esc(sources.join("; "))}</span>` : `<br><span class="muted">${esc(sources.join("; "))}</span>`}
+      ${notes.map(n => `<br><em class="muted">"${esc(n)}"</em>`).join("")}
+      <br><span class="muted">Threatened species: look, don't touch.</span></div>`);
+  }
+  return parts.join("");
+}
+
+// ---------- Search ----------
+function buildSearchIndex() {
+  const items = [];
+  for (const s of SITES) items.push({ name: s.name, kind: "Beach entry", go: () => { $("#site-select").value = s.id; selectSite(s); } });
+  for (const r of state.reefs || []) {
+    if (r.name === "Wreck" && !r.depthFt) continue;
+    const kind = /vessel/i.test(r.type) ? "Wreck" : "Artificial reef";
+    items.push({ name: r.name, kind: `${kind}${r.depthFt ? ` · ${fmt(r.depthFt)} ft` : ""}`, go: () => openMarker(r.marker, [r.lat, r.lon]) });
+  }
+  for (const c of state.coralClusters || []) {
+    for (const nm of [...c.mon.map(m => m.name), ...c.treat.map(t => t.site)]) items.push({ name: nm, kind: "Corals", go: () => openMarker(c.marker, [c.lat, c.lon]) });
+  }
+  state.searchItems = items;
+}
+
+function openMarker(marker, p) {
+  state.map.flyTo(p, Math.max(state.map.getZoom(), 17), { duration: .8 });
+  if (marker) state.map.once("moveend", () => {
+    const layer = [wreckLayer, coralLayer].find(g => g.hasLayer(marker));
+    if (layer && !state.map.hasLayer(layer)) layer.addTo(state.map);
+    marker.openPopup();
+  });
+}
+
+function wireSearch() {
+  const input = $("#search"), box = $("#search-results");
+  let results = [], on = 0;
+  const norm = t => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "");
+  const render = () => {
+    box.innerHTML = results.map((r, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}"><span>${esc(r.name)}</span><span class="k">${esc(r.kind)}</span></button>`).join("");
+    show(box, results.length > 0);
+    box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); pick(+b.dataset.i); });
+  };
+  const pick = i => { const r = results[i]; if (!r) return; input.value = r.name; show(box, false); input.blur(); r.go(); };
+  input.oninput = () => {
+    const q = norm(input.value.trim());
+    if (q.length < 2) { results = []; render(); return; }
+    const words = q.split(" ").filter(Boolean);
+    results = (state.searchItems || [])
+      .map(it => ({ it, n: norm(it.name) }))
+      .filter(x => words.every(w => x.n.includes(w)))
+      .sort((a, b) => (b.n.startsWith(q) - a.n.startsWith(q)) || a.n.length - b.n.length)
+      .slice(0, 8).map(x => x.it);
+    on = 0; render();
+  };
+  input.onkeydown = e => {
+    if (e.key === "ArrowDown") { on = Math.min(on + 1, results.length - 1); render(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { on = Math.max(on - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === "Enter") { pick(on); e.preventDefault(); }
+    else if (e.key === "Escape") { show(box, false); }
+  };
+  input.onblur = () => setTimeout(() => show(box, false), 150);
+  input.onfocus = () => { if (results.length) show(box, true); };
 }
 
 // ---------- Route ----------
@@ -415,7 +501,7 @@ function renderRoute() {
   const legsEl = $("#route-legs"), sumEl = $("#route-summary"), thingsEl = $("#route-things");
   if (route.points.length < 2) {
     legsEl.innerHTML = ""; thingsEl.innerHTML = "";
-    sumEl.innerHTML = `Turn on <strong>Draw route</strong> above the map and tap to add waypoints from your entry.`;
+    sumEl.innerHTML = `<p class="empty">Tap a wreck, coral or reef on the map and choose <strong>Add to route</strong>, search above the map, or use <strong>Draw</strong> to place waypoints by hand.</p>`;
     return;
   }
   const opts = routeOptions();
@@ -454,11 +540,11 @@ function renderRoute() {
 
   sumEl.innerHTML = `
     <div class="results-grid">
-      <div><div class="muted small">Total distance</div><div class="big">${fmt(r.totalFt / 3)} yd</div></div>
-      <div><div class="muted small">Scoot time at ${opts.speedFtMin} ft/min</div><div class="big">${fmt(r.totalStillMin)} min</div>
+      <div><div class="kpi-label">Total distance</div><div class="big">${fmt(r.totalFt / 3)} yd</div></div>
+      <div><div class="kpi-label">Scoot time at ${opts.speedFtMin} ft/min</div><div class="big">${fmt(r.totalStillMin)} min</div>
         <div class="small muted">${opts.currentKn ? `${isFinite(r.totalCurrentMin) ? fmt(r.totalCurrentMin) + " min" : "not possible"} with ${fmt(opts.currentKn, 1)} kn current flowing ${compass(opts.currentDirTo)}` : ""}</div></div>
-      <div><div class="muted small">Turn around</div><div class="big">${r.turnAt ? fmt(r.turnAt.stillMin) : "–"} min</div><div class="small muted">at waypoint ${route.points.length - 1}</div></div>
-      <div><div class="muted small">Max depth on route</div><div class="big">${maxDepth != null ? fmt(maxDepth) + " ft" : "–"}</div><div class="small muted">${depths.length < route.points.length ? "loading or unavailable" : "NOAA NCEI bathymetry"}</div></div>
+      <div><div class="kpi-label">Turn around</div><div class="big">${r.turnAt ? fmt(r.turnAt.stillMin) : "–"} min</div><div class="small muted">at waypoint ${route.points.length - 1}</div></div>
+      <div><div class="kpi-label">Max depth</div><div class="big">${maxDepth != null ? fmt(maxDepth) + " ft" : "–"}</div><div class="small muted">${depths.length < route.points.length ? "loading or unavailable" : "NOAA NCEI bathymetry"}</div></div>
     </div>
     ${warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}`;
 
@@ -468,18 +554,16 @@ function renderRoute() {
     const wi = i <= n ? i : 2 * n - i, nm = wpName(r.path[i]);
     return `WP ${wi}${nm ? ` <span class="muted">(${esc(nm)})</span>` : ""}`;
   };
-  legsEl.innerHTML = `<thead><tr><th>#</th><th>Leg</th><th>Heading</th><th>Scoot</th><th>Clock</th><th>Depth at end</th><th>Bottom</th></tr></thead><tbody>` +
-    r.legs.map((L_, i) => {
-      const d = det(L_.to);
-      return `<tr class="${L_.returning ? "ret" : ""}">
-        <td>${i + 1}</td>
-        <td>${label(i)} → ${label(i + 1)}<br><span class="muted small">${fmt(L_.distanceFt)} ft</span></td>
-        <td><strong>${String(Math.round(L_.bearingMag)).padStart(3, "0")}° M</strong><br><span class="muted small">${compassWord(L_.bearingMag)}</span></td>
-        <td>${fmt(L_.stillMin, 1)} min</td>
-        <td>${fmt(L_.startMin + L_.stillMin, 1)}</td>
-        <td>${d.depth != null ? fmt(d.depth) + " ft" : "–"}</td>
-        <td class="small">${d.hab ? esc(d.hab.cls) : "–"}</td></tr>`;
-    }).join("") + `</tbody>`;
+  legsEl.innerHTML = r.legs.map((L_, i) => {
+    const d = det(L_.to);
+    const meta = [`${fmt(L_.distanceFt)} ft`, d.depth != null ? `${fmt(d.depth)} ft deep` : null, d.hab?.cls].filter(Boolean).map(esc).join(" · ");
+    return `<li class="${L_.returning ? "ret" : ""}">
+      <div class="leg-head"><span class="leg-n">${i + 1}</span>
+        <span class="leg-hdg">${String(Math.round(L_.bearingMag)).padStart(3, "0")}°<small>mag · ${compassWord(L_.bearingMag)}</small></span>
+        <span class="leg-time">${fmt(L_.stillMin, 1)} min<small>at ${fmt(L_.startMin + L_.stillMin, 1)}</small></span></div>
+      <div class="leg-to">to ${label(i + 1)}</div>
+      <div class="leg-meta">${meta}</div></li>`;
+  }).join("");
 
   const habs = route.habitats || [];
   thingsEl.innerHTML = `<h2>Things to see</h2><ul class="things">` +
@@ -499,9 +583,7 @@ function detourHtml(r) {
   const inRoute = new Set(route.points.map(pkey));
   const pois = [];
   for (const x of state.reefs || []) pois.push({ p: [x.lat, x.lon], name: x.name, kind: x.noaa ? "Wreck" : /vessel/i.test(x.type) ? "Wreck" : "Artificial reef" });
-  for (const x of state.intervention || []) pois.push({ p: [x.lat, x.lon], name: x.site, kind: "Coral treatment site" });
-  for (const x of state.coral?.monitoring || []) pois.push({ p: [x.lat, x.lon], name: x.name, kind: "Coral monitoring site" });
-  for (const x of state.coral?.acropora || []) pois.push({ p: [x.lat, x.lon], name: x.species.split(" (")[0], kind: "Staghorn/elkhorn sighting" });
+  for (const c of state.coralClusters || []) pois.push({ p: [c.lat, c.lon], name: c.name, kind: "Corals" });
   const cand = pois.filter(x => b.contains(x.p) && !inRoute.has(pkey(x.p)));
   const opts = detourOptions(route.points, cand, routeOptions(), 6);
   // One suggestion per kind+name so a cluster of sightings doesn't flood the list.
@@ -600,7 +682,7 @@ function planSuggestion(s) {
   redrawRoute();
   if (s.target) state.map.fitBounds(L.latLngBounds(route.points).pad(0.4));
   switchTab("route");
-  document.querySelector(".map-card").scrollIntoView({ behavior: "smooth" });
+
 }
 
 // ---------- Conditions ----------

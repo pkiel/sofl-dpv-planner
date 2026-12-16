@@ -6,11 +6,17 @@
   <title>SoFlo DPV Dive Planner</title>
   <meta name="description" content="Plan scooter (DPV) beach dives in South Florida with live tides, wind, seas and current.">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">🤿 <span>SoFlo DPV Dive Planner</span></div>
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0f172a"/><path d="M7 15.5h9.5a3 3 0 0 1 0 6H12m4.5-6 2-3h3.2a2.3 2.3 0 0 1 0 4.6H19" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.5" cy="10.5" r="1.6" fill="#22d3ee"/></svg>
+      <span>SoFlo DPV</span>
+    </div>
     <div id="user-box" class="user-box hidden">
       <span id="user-email"></span>
       <button id="btn-signout" class="btn ghost small">Sign out</button>
@@ -99,167 +105,172 @@
   </main>
 
   <!-- ===== App ===== -->
-  <main id="app-view" class="hidden">
-    <section class="controls card">
-      <label>Entry site
-        <select id="site-select"></select>
-      </label>
-      <label>Date <input type="date" id="dive-date"></label>
-      <label>Entry time <input type="time" id="dive-time" value="09:00" step="900"></label>
-      <button id="btn-locate" class="btn ghost" type="button">📍 Use my location</button>
-      <button id="btn-refresh" class="btn">Load conditions</button>
-    </section>
-
-    <section class="card map-card">
-      <div class="map-toolbar">
-        <button id="btn-draw" class="btn small">✏️ Draw route</button>
-        <button id="btn-undo" class="btn small ghost">Undo</button>
-        <button id="btn-clear" class="btn small ghost">Clear</button>
-        <button id="btn-optimize" class="btn small ghost" title="Re-order waypoints for the shortest scoot, using the forecast current">Best order</button>
-        <label class="inline">Return
-          <select id="return-mode">
-            <option value="retrace">Retrace route</option>
-            <option value="direct">Straight back to entry</option>
-            <option value="none">One way (drift exit)</option>
-          </select>
-        </label>
-        <label class="inline">Scoot speed <input type="number" id="route-speed" value="100" min="20" step="5"> ft/min</label>
-        <span id="draw-hint" class="muted small"></span>
-      </div>
-      <div class="map-wrap"><div id="map"></div><div id="flash" class="flash"></div></div>
-      <p class="muted small map-help">Tap anywhere on the map, or any wreck, coral or reef dot, to see what's there and <strong>➕ Add to route</strong>. The route re-orders itself for the shortest scoot and suggests detours. You can also <strong>Draw route</strong> by hand and drag waypoints to adjust.</p>
-    </section>
-
-    <nav class="tabs">
-      <button class="tab active" data-tab="route">Route</button>
-      <button class="tab" data-tab="conditions">Conditions</button>
-      <button class="tab" data-tab="planner">Gas &amp; battery</button>
-      <button class="tab" data-tab="suggest">Suggest a dive</button>
-      <button class="tab" data-tab="plans">My plans</button>
-    </nav>
-
-    <!-- Route -->
-    <section id="tab-route" class="tab-panel">
-      <div class="grid two">
-        <div class="card">
-          <h2>Dive card <span class="muted small" id="route-site"></span></h2>
-          <div id="route-summary" class="muted">Draw a route on the map to get waypoint directions.</div>
-          <div class="table-wrap"><table id="route-legs"></table></div>
-          <div id="route-things"></div>
-          <div class="route-actions">
-            <label>Plan name <input type="text" id="plan-name" placeholder="e.g. Breakers north ledge"></label>
-            <button id="btn-save-plan" class="btn">Save plan</button>
-            <button id="btn-print" class="btn ghost">Print dive card</button>
-            <span id="save-msg" class="msg"></span>
+  <main id="app-view" class="workspace hidden">
+    <aside class="panel">
+      <div class="panel-head">
+        <div class="field site-field">
+          <label for="site-select">Entry</label>
+          <div class="site-row">
+            <select id="site-select"></select>
+            <button id="btn-locate" class="icon-btn" type="button" title="Use my location" aria-label="Use my location">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg>
+            </button>
           </div>
         </div>
-        <div class="card">
-          <h2>Getting there</h2>
-          <div id="parking"><p class="muted">Pick a site to find parking.</p></div>
-          <div id="streetview"></div>
+        <div class="when">
+          <div class="field"><label for="dive-date">Date</label><input type="date" id="dive-date"></div>
+          <div class="field"><label for="dive-time">Entry time</label><input type="time" id="dive-time" value="09:00" step="900"></div>
+          <button id="btn-refresh" class="icon-btn" title="Reload conditions" aria-label="Reload conditions">
+            <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          </button>
         </div>
+        <nav class="seg" role="tablist">
+          <button class="tab active" data-tab="route">Route</button>
+          <button class="tab" data-tab="conditions">Conditions</button>
+          <button class="tab" data-tab="planner">Gear</button>
+          <button class="tab" data-tab="suggest">Explore</button>
+          <button class="tab" data-tab="plans">Saved</button>
+        </nav>
       </div>
-    </section>
 
-    <!-- Conditions -->
-    <section id="tab-conditions" class="tab-panel hidden">
-      <div class="grid two">
-        <div>
-          <div id="rating" class="card rating"></div>
-          <div class="grid stats" id="stats"></div>
+      <div class="panel-body">
+        <!-- Route -->
+        <section id="tab-route" class="tab-panel">
+          <div class="section">
+            <div class="section-title">Dive card <span class="muted" id="route-site"></span></div>
+            <div id="route-summary" class="muted"></div>
+            <ol id="route-legs" class="legs"></ol>
+            <div id="route-things"></div>
+          </div>
+          <div class="section">
+            <div class="field"><label for="plan-name">Plan name</label><input type="text" id="plan-name" placeholder="Breakers north ledge"></div>
+            <div class="actions-row">
+              <button id="btn-save-plan" class="btn">Save plan</button>
+              <button id="btn-print" class="btn ghost">Print</button>
+              <span id="save-msg" class="msg"></span>
+            </div>
+          </div>
+          <div class="section">
+            <div class="section-title">Getting there</div>
+            <div id="parking"><p class="muted">Pick a site to find parking.</p></div>
+            <div id="streetview"></div>
+          </div>
+        </section>
+
+        <!-- Conditions -->
+        <section id="tab-conditions" class="tab-panel hidden">
+          <div id="rating" class="rating"></div>
+          <div class="stats" id="stats"></div>
           <div id="alerts"></div>
-        </div>
-        <div class="card">
-          <h2>Tides <span class="muted small" id="tide-station"></span></h2>
-          <ul id="tides" class="tides"></ul>
-          <p id="site-notes" class="small"></p>
-          <p id="site-links" class="small"></p>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Hour by hour</h2>
-        <div class="table-wrap"><table id="hourly"></table></div>
-      </div>
-    </section>
+          <div class="section">
+            <div class="section-title">Tides <span class="muted" id="tide-station"></span></div>
+            <ul id="tides" class="tides"></ul>
+          </div>
+          <div class="section">
+            <div class="section-title">Hour by hour</div>
+            <div class="table-wrap"><table id="hourly" class="hourly"></table></div>
+          </div>
+          <div class="section">
+            <p id="site-notes" class="small"></p>
+            <p id="site-links" class="small muted"></p>
+          </div>
+        </section>
 
-    <!-- Gas & battery -->
-    <section id="tab-planner" class="tab-panel hidden">
-      <div class="grid two">
-        <form id="plan-form" class="card plan-form">
-          <h2>Dive</h2>
-          <div class="row">
-            <label>Max depth (ft) <input type="number" name="depthFt" min="5" max="200" step="1"></label>
-            <label>Gas
-              <select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option></select>
-            </label>
-            <label>Max runtime (min, 0 = none) <input type="number" name="maxRuntimeMin" min="0" step="1"></label>
-          </div>
-          <h2>Scooter</h2>
-          <div class="row">
-            <label>Cruise speed (ft/min) <input type="number" name="dpvSpeedFtMin" min="20" step="5"></label>
-            <label>Burn time at that speed (min) <input type="number" name="burnTimeMin" min="5" step="1"></label>
-            <label>Battery reserve (%) <input type="number" name="batteryReservePct" min="0" max="90" step="1"></label>
-          </div>
-          <p class="muted small" id="speed-hint"></p>
-          <h2>Current</h2>
-          <div class="row">
-            <label>Current (kn) <input type="number" name="currentKn" min="0" step="0.1"></label>
-            <label>Route vs current
-              <select name="currentMode">
-                <option value="against_out">Into it on the way out</option>
-                <option value="with_out">With it on the way out</option>
-                <option value="cross">Across it</option>
-                <option value="none">No current</option>
-              </select>
-            </label>
-            <label>Kick speed if DPV fails (ft/min) <input type="number" name="swimSpeedFtMin" min="10" step="5"></label>
-          </div>
-          <button type="button" id="btn-use-current" class="btn ghost small">Use forecast current for entry time</button>
-          <h2>Gas</h2>
-          <div class="row">
-            <label>Cylinder (cu ft) <input type="number" name="cylCuft" min="10" step="0.1"></label>
-            <label>Rated pressure (psi) <input type="number" name="cylRatedPsi" min="1000" step="100"></label>
-            <label>Start pressure (psi) <input type="number" name="startPsi" min="500" step="50"></label>
-            <label>Reserve (psi) <input type="number" name="reservePsi" min="0" step="50"></label>
-            <label>SAC (cu ft/min) <input type="number" name="sacCuftMin" min="0.2" step="0.05"></label>
-          </div>
-        </form>
-        <div id="plan-results" class="card"></div>
+        <!-- Gear: gas & battery -->
+        <section id="tab-planner" class="tab-panel hidden">
+          <div id="plan-results" class="section"></div>
+          <form id="plan-form" class="section plan-form">
+            <div class="section-title">Dive</div>
+            <div class="row">
+              <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" max="200" step="1"></div>
+              <div class="field"><label>Gas</label><select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option></select></div>
+              <div class="field"><label>Max runtime</label><input type="number" name="maxRuntimeMin" min="0" step="1" title="Minutes, 0 = no limit"></div>
+            </div>
+            <div class="section-title">Scooter</div>
+            <div class="row">
+              <div class="field"><label>Speed (ft/min)</label><input type="number" name="dpvSpeedFtMin" min="20" step="5"></div>
+              <div class="field"><label>Burn time (min)</label><input type="number" name="burnTimeMin" min="5" step="1"></div>
+              <div class="field"><label>Reserve (%)</label><input type="number" name="batteryReservePct" min="0" max="90" step="1"></div>
+            </div>
+            <p class="hint" id="speed-hint"></p>
+            <div class="section-title">Current</div>
+            <div class="row">
+              <div class="field"><label>Current (kn)</label><input type="number" name="currentKn" min="0" step="0.1"></div>
+              <div class="field wide"><label>Route vs current</label>
+                <select name="currentMode">
+                  <option value="against_out">Into it on the way out</option>
+                  <option value="with_out">With it on the way out</option>
+                  <option value="cross">Across it</option>
+                  <option value="none">No current</option>
+                </select>
+              </div>
+              <div class="field"><label>Kick speed</label><input type="number" name="swimSpeedFtMin" min="10" step="5" title="ft/min if the scooter fails"></div>
+            </div>
+            <button type="button" id="btn-use-current" class="btn ghost small">Use forecast current</button>
+            <div class="section-title">Gas</div>
+            <div class="row">
+              <div class="field"><label>Cylinder (cu ft)</label><input type="number" name="cylCuft" min="10" step="0.1"></div>
+              <div class="field"><label>Rated psi</label><input type="number" name="cylRatedPsi" min="1000" step="100"></div>
+              <div class="field"><label>Start psi</label><input type="number" name="startPsi" min="500" step="50"></div>
+              <div class="field"><label>Reserve psi</label><input type="number" name="reservePsi" min="0" step="50"></div>
+              <div class="field"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05"></div>
+            </div>
+          </form>
+        </section>
+
+        <!-- Explore -->
+        <section id="tab-suggest" class="tab-panel hidden">
+          <form id="suggest-form" class="section">
+            <div class="section-title">What do you want to see?</div>
+            <textarea id="suggest-text" rows="3" placeholder="Shallow wreck or ledges with turtles in Palm Beach, under 40 ft, about 30 minutes"></textarea>
+            <div id="interest-boxes" class="chips"></div>
+            <div class="row">
+              <div class="field"><label>Area</label><select id="suggest-area"><option value="">Anywhere</option><option>Palm Beach</option><option>Broward</option><option>Miami-Dade</option></select></div>
+              <div class="field"><label>Max depth</label><input type="number" id="suggest-depth" value="60" min="10" step="5"></div>
+              <div class="field"><label>Scoot (min)</label><input type="number" id="suggest-time" value="40" min="5" step="5" title="Round trip"></div>
+            </div>
+            <button class="btn block" type="submit">Suggest dives</button>
+          </form>
+          <div id="suggest-results" class="section"></div>
+        </section>
+
+        <!-- Saved -->
+        <section id="tab-plans" class="tab-panel hidden">
+          <div id="plans-list" class="section"></div>
+        </section>
+
+        <footer class="disclaimer">
+          For planning only. Forecasts, charts and reef maps can be wrong or out of date. Dive within your training and check conditions on site.
+          Data: NOAA, FWC/FWRI, Open-Meteo, OpenStreetMap, Esri.
+        </footer>
       </div>
-    </section>
+    </aside>
 
-    <!-- Suggest -->
-    <section id="tab-suggest" class="tab-panel hidden">
-      <div class="grid two">
-        <form id="suggest-form" class="card">
-          <h2>What do you want to see?</h2>
-          <label>Describe your dive
-            <textarea id="suggest-text" rows="3" placeholder="e.g. A shallow wreck or ledges with turtles in Palm Beach, under 40 ft, about 30 minutes of scooting"></textarea>
-          </label>
-          <div id="interest-boxes" class="chips"></div>
-          <div class="row">
-            <label>Area
-              <select id="suggest-area"><option value="">Anywhere</option><option>Palm Beach</option><option>Broward</option><option>Miami-Dade</option></select>
-            </label>
-            <label>Max depth (ft) <input type="number" id="suggest-depth" value="60" min="10" step="5"></label>
-            <label>Max scoot time, round trip (min) <input type="number" id="suggest-time" value="40" min="5" step="5"></label>
-          </div>
-          <button class="btn" type="submit">Suggest dives</button>
-          <p class="muted small">Wrecks and artificial reefs come from FWC's public deployment list, filtered to ones you can reach from a beach entry at your scoot speed.</p>
-        </form>
-        <div id="suggest-results" class="card"><p class="muted">Suggestions show here.</p></div>
+    <section class="mapzone">
+      <div class="map-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="search" type="search" placeholder="Search wrecks, reefs, coral sites, beaches" autocomplete="off">
+        <div id="search-results" class="search-results hidden"></div>
       </div>
+      <div class="map-tools">
+        <button id="btn-draw" class="tool">Draw</button>
+        <button id="btn-undo" class="tool" title="Undo last waypoint">Undo</button>
+        <button id="btn-clear" class="tool" title="Clear route">Clear</button>
+        <button id="btn-optimize" class="tool" title="Re-order stops for the shortest scoot using the forecast current">Best order</button>
+        <span class="tool-sep"></span>
+        <select id="return-mode" class="tool" title="How you come back">
+          <option value="retrace">Retrace</option>
+          <option value="direct">Straight back</option>
+          <option value="none">One way</option>
+        </select>
+        <label class="tool speed" title="Scoot speed">
+          <input type="number" id="route-speed" value="100" min="20" step="5"><span>ft/min</span>
+        </label>
+        <span id="draw-hint" class="tool-hint"></span>
+      </div>
+      <div id="map"></div>
+      <div id="flash" class="flash"></div>
     </section>
-
-    <!-- Saved plans -->
-    <section id="tab-plans" class="tab-panel hidden">
-      <div class="card"><div id="plans-list"></div></div>
-    </section>
-
-    <footer class="disclaimer">
-      For planning only. Forecasts, chart depths and reef maps can be wrong or out of date. Dive within your training, follow your computer, fly a dive flag and check conditions on site.<br>
-      Data: NOAA CO-OPS, NOAA NWS, NOAA NCEI, FWC/FWRI Unified Florida Reef Tract Map, FWC Artificial Reefs, Open-Meteo, OpenStreetMap, Esri.
-    </footer>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>

@@ -57,7 +57,7 @@ def main():
         except (TypeError, ValueError):
             depth = None
         wrecks.append({
-            "name": name if name and name.upper() not in ("UNKNOWN", "WRECK") else "Unidentified wreck",
+            "name": name if name and name.upper() not in ("UNKNOWN", "WRECK") else "Wreck",
             "lat": round(lat, 6), "lon": round(lon, 6),
             "depthFt": None,  # AWOIS depth units vary by record; the site looks depth up from NOAA bathymetry instead
             "yearSunk": (str(a["YEARSUNK"] or "").strip() or None),
@@ -81,7 +81,7 @@ def main():
                 except (TypeError, ValueError):
                     val = None
                 wrecks.append({
-                    "name": (a.get("OBJNAM") or "").strip() or "Charted wreck",
+                    "name": (a.get("OBJNAM") or "").strip() or "Wreck",
                     "lat": round(g["y"], 6), "lon": round(g["x"], 6),
                     "depthFt": round(val * 3.28084) if val and val > 0 else None,
                     "category": cat, "notes": " ".join((a.get("INFORM") or "").split())[:300],
@@ -98,9 +98,9 @@ def main():
         p = (w["lat"], w["lon"])
         if any(dist_m(p, q) < 60 for q in fwc):
             continue
-        dup = next((k for k in kept if dist_m(p, (k["lat"], k["lon"])) < 80), None)
+        dup = next((k for k in kept if dist_m(p, (k["lat"], k["lon"])) < 150), None)
         if dup:
-            if dup["name"] in ("Charted wreck", "Unidentified wreck") and w["name"] not in ("Charted wreck", "Unidentified wreck"):
+            if dup["name"] in ("Wreck",) and w["name"] not in ("Wreck",):
                 dup["name"] = w["name"]
             dup["depthFt"] = dup["depthFt"] or w["depthFt"]
             continue
@@ -108,7 +108,7 @@ def main():
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump({"generated": __import__("datetime").date.today().isoformat(), "wrecks": kept}, open(OUT, "w"), indent=0)
-    named = sum(1 for k in kept if k["name"] not in ("Charted wreck", "Unidentified wreck"))
+    named = sum(1 for k in kept if k["name"] not in ("Wreck",))
     print(f"{len(kept)} wrecks written ({named} named) to {OUT}")
 
 

@@ -67,7 +67,7 @@ export function suggestDives({ sites, reefs = [], coral = null, prefs, speedFtMi
 
   for (const r of reefs) {
     if (r.depthFt > maxDepth) continue;
-    if (!r.depthFt && /^(Charted|Unidentified) wreck$/.test(r.name)) continue; // unnamed, unknown depth
+    if (!r.depthFt && /^Wreck$/.test(r.name)) continue; // unnamed, unknown depth
     const tag = /vessel/i.test(r.type) ? "wreck" : "artificial";
     if (want.size && !want.has(tag) && !(tag === "artificial" && want.has("reef"))) continue;
     let best = null;
