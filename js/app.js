@@ -251,9 +251,11 @@ async function onMapClick(e) {
   div.innerHTML = `<strong>${depth != null ? `About ${Math.round(depth)} ft deep` : "Depth unavailable"}</strong>${depth != null ? `<br><span class="muted">From NOAA chart soundings nearby</span>` : ""}<br>
     ${hab ? `${esc(hab.cls)}${hab.detail && hab.detail !== hab.cls ? ` (${esc(hab.detail)})` : ""}${hab.zone ? `<br><span class="muted">${esc(hab.zone)}</span>` : ""}` : `<span class="muted">No reef map data here</span>`}
     <br><button class="btn small" style="margin-top:.4rem" data-add>➕ Add to route</button>
-    <button class="btn small ghost" style="margin-top:.4rem" data-entry>Start here</button>`;
+    <button class="btn small ghost" style="margin-top:.4rem" data-entry>Start here</button>
+    ${route.start === "beach" ? `<button class="btn small ghost" style="margin-top:.4rem" data-park>Park here</button>` : ""}`;
   div.querySelector("[data-add]").onclick = () => { state.map.closePopup(); addToRoute(p, hab?.cls ? `${hab.cls}` : null); };
   div.querySelector("[data-entry]").onclick = () => { state.map.closePopup(); setStart(p, route.start === "boat" ? "Boat drop" : "Custom entry"); };
+  div.querySelector("[data-park]")?.addEventListener("click", () => { state.map.closePopup(); addCustomParking(p); });
   pop.setContent(div);
 }
 
@@ -770,7 +772,19 @@ function applyFocus(pois) {
 }
 
 // ---------- Parking (around the current entry point) ----------
-const parking = { key: "", lots: [], selected: null, extra: null, walk: null };
+const parking = { key: "", lots: [], selected: null, extra: null, walk: null, custom: [] };
+
+// A parking spot the diver knows about that OpenStreetMap doesn't have (e.g. metered street parking).
+function addCustomParking(p) {
+  const name = prompt("Name this parking spot", "Street parking");
+  if (name === null) return;
+  const lot = { lat: p[0], lon: p[1], name: name.trim() || "My parking spot", custom: true };
+  parking.custom.push(lot);
+  parking.selected = pkey(p);
+  parking.key = "";
+  refreshParking();
+  flash(`Added ${lot.name}. It's saved with this plan.`);
+}
 
 function refreshParking() {
   if (route.start !== "beach" || !route.points.length) { parkingLayer.clearLayers(); parking.walk?.remove(); return; }
@@ -796,6 +810,8 @@ async function loadParking(entry, key) {
   // Keep a lot chosen from Suggested entries even if it is just outside the search radius.
   if (parking.extra && !lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) lots.unshift({ ...parking.extra, distanceFt: distanceFt(entry, [parking.extra.lat, parking.extra.lon]) });
   parking.extra = null;
+  const mine = parking.custom.filter(c => distanceFt(entry, [c.lat, c.lon]) < 2 * 5280).map(c => ({ ...c, distanceFt: distanceFt(entry, [c.lat, c.lon]) }));
+  lots = [...mine, ...lots];
   parking.lots = lots;
   if (!lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) parking.selected = null;
   renderParking();
@@ -807,15 +823,16 @@ function renderParking() {
   lots.forEach((p, i) => L.marker([p.lat, p.lon], {
     icon: L.divIcon({ className: `pk${pkey([p.lat, p.lon]) === parking.selected ? " sel" : ""}`, html: "P", iconSize: [22, 22] })
   }).bindTooltip(`${p.name} · ${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd to entry`).on("click", () => selectLot(i)).addTo(parkingLayer));
-  el.innerHTML = lots.length ? `<ul class="parking-list">` + lots.map((p, i) => {
+  el.innerHTML = (lots.length ? `<ul class="parking-list">` + lots.map((p, i) => {
     const sel = pkey([p.lat, p.lon]) === parking.selected;
-    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong><br>
+    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong>${p.custom ? ` <span class="pill">yours</span>` : ""}<br>
       <span class="muted small">${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
       <div class="actions">
         ${sel ? `<a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions ↗</a>` : `<button class="btn small" data-sel="${i}">Select</button>`}
         <button class="btn small ghost" data-sv="${i}">Street View</button>
       </div></li>`;
-  }).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile of your entry. Drag the E marker closer to a road.</p>`;
+  }).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile of your entry.</p>`) +
+    `<p class="muted small">Missing a spot, like metered street parking? Tap the map where you park and choose <strong>Park here</strong>.</p>`;
   el.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => selectLot(+b.dataset.sel));
   el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
   drawWalk();
@@ -1016,7 +1033,7 @@ function currentPlanRecord() {
     dive_time: $("#dive-time").value,
     inputs: {
       ...inputs,
-      route: { points: route.points, names: route.names, start: route.start, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100, stops },
+      route: { points: route.points, names: route.names, start: route.start, parking: { custom: parking.custom, selected: parking.selected }, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100, stops },
       diver: getProfile()
     },
     results: r && route.points.length > 1
@@ -1244,6 +1261,9 @@ function openPlan(p) {
     route.points = rt.points;
     route.names = rt.names || {};
     route.start = rt.start || "beach";
+    parking.custom = rt.parking?.custom || [];
+    parking.selected = rt.parking?.selected || null;
+    parking.key = "";
     $$("[data-start]").forEach(b => b.classList.toggle("active", b.dataset.start === route.start));
     show($("#getting-there"), route.start === "beach");
     $("#return-mode").value = rt.returnMode || "retrace";
