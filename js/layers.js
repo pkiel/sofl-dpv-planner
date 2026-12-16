@@ -1,0 +1,132 @@
+// Map layers and spatial lookups from public GIS services (all free, no keys).
+//  - FWC Unified Florida Reef Tract Map (benthic habitat)
+//  - FWC Artificial Reef Locations (wrecks and reef modules)
+//  - NOAA NCEI bathymetry (the data behind NOAA's Bathymetric Data Viewer)
+//  - Esri Ocean / Imagery basemaps, OpenStreetMap
+
+export const SERVICES = {
+  reefMap: "https://gis.myfwc.com/hosting/rest/services/Projects_FWC/UnifiedReefMapProject_v2_2/MapServer",
+  reefHabitatLayer: 7, // Unified Reef Map Level 1 polygons
+  artificialReefs: "https://gis.myfwc.com/mapping/rest/services/Open_Data/Artificial_Reef_Locations_in_Florida/MapServer/12",
+  bathyShade: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic_hillshade/ImageServer",
+  bathyDepth: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer"
+};
+
+const R = 6378137; // web mercator sphere radius
+function tileBBox3857(coords, size = 256) {
+  const world = 2 * Math.PI * R, tiles = Math.pow(2, coords.z), span = world / tiles;
+  const xmin = -world / 2 + coords.x * span, ymax = world / 2 - coords.y * span;
+  return [xmin, ymax - span, xmin + span, ymax];
+}
+
+// Tile layer that asks an ArcGIS MapServer/ImageServer to draw each 256px tile.
+let ArcGISExport;
+function arcgis(base, params, options) {
+  ArcGISExport ??= L.TileLayer.extend({
+  initialize(base, params, options) {
+    this._base = base; this._params = params;
+    L.TileLayer.prototype.initialize.call(this, "", options);
+  },
+  getTileUrl(coords) {
+    const bbox = tileBBox3857(coords).join(",");
+    const isImage = this._base.endsWith("ImageServer");
+    const q = new URLSearchParams({
+      bbox, bboxSR: 3857, imageSR: 3857, size: "256,256", f: "image", transparent: "true",
+      format: isImage ? "png" : "png32", ...this._params
+    });
+    return `${this._base}/${isImage ? "exportImage" : "export"}?${q}`;
+  }
+  });
+  return new ArcGISExport(base, params, options);
+}
+
+export function makeBaseLayers() {
+  const attrEsri = "Tiles &copy; Esri, GEBCO, NOAA, Garmin, HERE and others";
+  return {
+    "Streets": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }),
+    "Satellite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }),
+    "Ocean": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: attrEsri })
+  };
+}
+
+export function makeReefLayer() {
+  return arcgis(SERVICES.reefMap, { layers: `show:${SERVICES.reefHabitatLayer}` },
+    { opacity: 0.55, maxZoom: 19, attribution: "Reef habitat: FWC/FWRI Unified Florida Reef Tract Map" });
+}
+
+export function makeBathyLayer() {
+  return arcgis(SERVICES.bathyShade, {},
+    { opacity: 0.6, maxZoom: 19, attribution: "Bathymetry: NOAA NCEI" });
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message || "GIS service error");
+  return j;
+}
+
+// ---------- Artificial reefs / wrecks ----------
+const AR_CACHE = "dpv_artificial_reefs_v1";
+export async function loadArtificialReefs() {
+  try {
+    const c = JSON.parse(localStorage.getItem(AR_CACHE) || "null");
+    if (c && Date.now() - c.at < 7 * 864e5) return c.data;
+  } catch {}
+  const q = new URLSearchParams({
+    where: "Coast='Atlantic' AND County IN ('Martin','Palm Beach','Broward','Miami-Dade')",
+    outFields: "OBJECTID,Name,Description,Depth,Relief,MatCat,MatDescrip,DeployDate,County,Lat_DD,Long_DD",
+    returnGeometry: "false", f: "json", resultRecordCount: "2000"
+  });
+  const j = await getJSON(`${SERVICES.artificialReefs}/query?${q}`);
+  const data = j.features.map(f => f.attributes).filter(a => a.Lat_DD && a.Long_DD).map(a => ({
+    id: a.OBJECTID, name: (a.Name || "Unnamed reef").trim(), description: a.Description || "",
+    depthFt: a.Depth, reliefFt: a.Relief, type: a.MatCat || "", material: a.MatDescrip || "",
+    deployed: a.DeployDate || "", county: a.County, lat: a.Lat_DD, lon: a.Long_DD
+  }));
+  try { localStorage.setItem(AR_CACHE, JSON.stringify({ at: Date.now(), data })); } catch {}
+  return data;
+}
+
+// ---------- Reef habitat ----------
+export async function habitatAt(lat, lon) {
+  const q = new URLSearchParams({
+    geometry: `${lon},${lat}`, geometryType: "esriGeometryPoint", inSR: "4326",
+    spatialRel: "esriSpatialRelIntersects", outFields: "FIRST_ClassLv1,FIRST_ClassLv2,FIRST_Zone_",
+    returnGeometry: "false", f: "json"
+  });
+  const j = await getJSON(`${SERVICES.reefMap}/${SERVICES.reefHabitatLayer}/query?${q}`);
+  const a = j.features?.[0]?.attributes;
+  if (!a) return null;
+  return { cls: a.FIRST_ClassLv1, detail: a.FIRST_ClassLv2, zone: a.FIRST_Zone_ };
+}
+
+// Habitat types crossed by a path of [lat, lon] points.
+export async function habitatsAlong(points) {
+  const geometry = JSON.stringify({ paths: [points.map(([la, lo]) => [lo, la])], spatialReference: { wkid: 4326 } });
+  const body = new URLSearchParams({
+    geometry, geometryType: "esriGeometryPolyline", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
+    outFields: "FIRST_ClassLv1", returnDistinctValues: "true", returnGeometry: "false", f: "json"
+  });
+  const res = await fetch(`${SERVICES.reefMap}/${SERVICES.reefHabitatLayer}/query`, { method: "POST", body });
+  const j = await res.json();
+  return (j.features || []).map(f => f.attributes.FIRST_ClassLv1).filter(c => c && !/^(Land|Not Classified)$/.test(c));
+}
+
+// ---------- Depth ----------
+// Returns depth in feet (positive down), or null if the bathymetry service has no value / is down.
+export async function depthAt(lat, lon) {
+  try {
+    const q = new URLSearchParams({
+      geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
+      geometryType: "esriGeometryPoint", returnGeometry: "false", returnCatalogItems: "false", f: "json"
+    });
+    const j = await getJSON(`${SERVICES.bathyDepth}/identify?${q}`);
+    const v = parseFloat(j.value);
+    if (!isFinite(v)) return null;
+    return v < 0 ? -v * 3.28084 : 0; // meters (negative below sea level) to feet
+  } catch { return null; }
+}
+
+export { distanceFt, bearingTrue, distToSegmentFt } from "./geo.js";

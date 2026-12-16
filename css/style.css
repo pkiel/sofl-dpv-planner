@@ -34,7 +34,7 @@ input, select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--lin
 .tab.active { background: var(--card); color: var(--brand); border: 1px solid var(--line); }
 .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
 .controls label { flex: 1 1 180px; }
-#map { height: 320px; border-radius: 8px; }
+
 .rating { display: flex; gap: 1rem; align-items: center; }
 .rating .badge { font-size: 1.3rem; font-weight: 800; padding: .5rem 1rem; border-radius: 10px; color: #fff; }
 .badge.Good { background: var(--good); } .badge.Fair { background: var(--fair); } .badge.Poor { background: var(--poor); } .badge.Unknown { background: var(--muted); }
@@ -117,3 +117,46 @@ body.auth-mode .topbar, body.auth-mode .banner { display: none; }
 .scene.launch .prop-wash path { animation-duration: .15s; }
 @media (prefers-reduced-motion: reduce) { .diver, .caustics, .bubbles i, .prop-wash path { animation: none !important; } }
 @media (max-width: 700px) { .diver { width: 80vw; top: 3vh; left: 2vw; } .bubbles { display: none; } }
+
+/* ===== Map workspace ===== */
+.map-card { padding: .75rem; }
+#map { height: 58vh; min-height: 380px; border-radius: 10px; }
+#map.drawing { cursor: crosshair; }
+#map.drawing .leaflet-interactive { cursor: crosshair; }
+.map-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .6rem; }
+.map-toolbar .btn.active { background: #1d8a4e; }
+label.inline { flex-direction: row; align-items: center; gap: .35rem; }
+label.inline input { width: 5rem; padding: .3rem .4rem; }
+label.inline select { padding: .3rem .4rem; }
+.map-help { margin: .5rem 0 0; }
+.wp { background: #0e7490; color: #fff; border: 2px solid #fff; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.pk { background: #1d4ed8; color: #fff; border: 2px solid #fff; border-radius: 5px; display: grid; place-items: center; font-weight: 800; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.tabs { flex-wrap: wrap; }
+textarea { font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+#route-legs td, #route-legs th { text-align: left; vertical-align: top; }
+#route-legs tr.ret td { background: #f7fafc; }
+.things { padding-left: 1.1rem; margin: .3rem 0; }
+.things li { margin: .25rem 0; }
+.route-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; margin-top: 1rem; }
+.route-actions label { flex: 1 1 200px; }
+.parking-list { list-style: none; padding: 0; margin: 0; }
+.parking-list li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.parking-list .actions { display: flex; gap: .35rem; flex-shrink: 0; }
+a.btn { text-decoration: none; display: inline-block; }
+iframe.sv { width: 100%; height: 280px; border: 0; border-radius: 10px; margin-top: .75rem; }
+#streetview { margin-top: .75rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+.chip { flex-direction: row; align-items: center; gap: .35rem; padding: .3rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; }
+.chip:has(input:checked) { background: #e0f2f7; border-color: var(--brand); }
+#suggest-form .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.suggestion { display: flex; justify-content: space-between; gap: .8rem; align-items: center; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.pill { display: inline-block; font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; background: #e0f2f7; color: var(--brand); font-weight: 600; }
+
+@media print {
+  .topbar, .banner, .controls, .map-toolbar, .map-help, .tabs, #tab-conditions, #tab-planner, #tab-suggest, #tab-plans, .route-actions, .disclaimer, .leaflet-control-container, #streetview { display: none !important; }
+  #tab-route { display: block !important; }
+  #tab-route .grid.two { grid-template-columns: 1fr; }
+  .card { border: 0; padding: 0; }
+  #map { height: 420px; }
+  body { background: #fff; }
+}

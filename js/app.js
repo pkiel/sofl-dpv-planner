@@ -3,6 +3,11 @@ import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, ra
 import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
+import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
+import { buildLegs, compassWord, DEFAULT_VARIATION_W } from "./route.js";
+import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
+import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
+import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
@@ -116,46 +121,69 @@ function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
+const route = { points: [], markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
+let reefsLayer, wreckLayer, parkingLayer;
+
 function startApp() {
-  // Sites
   const sel = $("#site-select");
-  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="custom" disabled>Custom spot (tap map)</option>`;
+  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="custom" disabled>Custom spot (from map)</option>`;
   sel.onchange = () => selectSite(SITES.find(s => s.id === sel.value));
 
-  // Dates: today through a week out (forecast range)
   const today = new Date();
   const max = new Date(); max.setDate(today.getDate() + 7);
   Object.assign($("#dive-date"), { value: localDateStr(today), min: localDateStr(today), max: localDateStr(max) });
 
-  // Tabs
   $$(".tab").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 
-  // Map
-  state.map = L.map("map").setView([26.5, -80.05], 9);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(state.map);
-  SITES.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 6, color: "#0a6e8a", fillOpacity: .8 })
-    .addTo(state.map).bindTooltip(s.name).on("click", () => { sel.value = s.id; selectSite(s); }));
-  state.map.on("click", e => {
-    const s = customSite(e.latlng.lat, e.latlng.lng);
-    sel.value = "custom";
-    selectSite(s);
-  });
+  // Map and layers
+  const bases = makeBaseLayers();
+  state.map = L.map("map", { layers: [bases.Satellite] }).setView([26.5, -80.05], 10);
+  reefsLayer = makeReefLayer().addTo(state.map);
+  const bathy = makeBathyLayer();
+  wreckLayer = L.layerGroup().addTo(state.map);
+  parkingLayer = L.layerGroup().addTo(state.map);
+  L.control.layers(bases, {
+    "Reef habitat (FWC Unified Reef Map)": reefsLayer,
+    "Bathymetry (NOAA NCEI)": bathy,
+    "Wrecks & artificial reefs (FWC)": wreckLayer,
+    "Parking (OpenStreetMap)": parkingLayer
+  }, { collapsed: window.innerWidth < 900 }).addTo(state.map);
+  L.control.scale({ imperial: true, metric: false }).addTo(state.map);
+
+  SITES.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#0a6e8a", fillOpacity: 1 })
+    .addTo(state.map).bindTooltip(s.name).on("click", e => { L.DomEvent.stop(e); sel.value = s.id; selectSite(s); }));
+  state.map.on("click", onMapClick);
+  loadWrecks();
+
+  // Route toolbar
+  $("#btn-draw").onclick = () => setDrawing(!route.drawing);
+  $("#btn-undo").onclick = () => { if (route.points.length > 1) { route.points.pop(); redrawRoute(); } };
+  $("#btn-clear").onclick = () => { route.points = route.points.slice(0, 1); redrawRoute(); };
+  $("#return-mode").onchange = redrawRoute;
+  $("#route-speed").oninput = renderRoute;
 
   $("#btn-refresh").onclick = loadConditions;
-  $("#dive-time").onchange = () => { renderConditions(); };
+  $("#dive-time").onchange = () => { renderConditions(); renderRoute(); };
   $("#dive-date").onchange = loadConditions;
 
-  // Planner
+  // Gas & battery planner
   const form = $("#plan-form");
   setPlanInputs(DEFAULT_PLAN);
-  form.oninput = renderPlan;
+  form.oninput = () => { renderPlan(); renderRoute(); };
   $("#btn-use-current").onclick = () => {
     const m = hourAt("marine");
-    if (!m) return alert("Load conditions first.");
+    if (!m) return;
     form.currentKn.value = m.currentKn.toFixed(1);
     renderPlan();
   };
   $("#btn-save-plan").onclick = saveCurrentPlan;
+  $("#btn-print").onclick = () => window.print();
+
+  // Suggestions
+  $("#interest-boxes").innerHTML = Object.entries(INTERESTS)
+    .map(([k, v]) => `<label class="chip"><input type="checkbox" value="${k}"> ${esc(v)}</label>`).join("");
+  $("#suggest-text").oninput = e => applyParsed(parseRequest(e.target.value));
+  $("#suggest-form").onsubmit = e => { e.preventDefault(); runSuggest(); };
 
   selectSite(SITES[0]);
   renderPlan();
@@ -164,37 +192,285 @@ function startApp() {
 
 function switchTab(name) {
   $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-  for (const t of ["conditions", "planner", "plans"]) show($(`#tab-${t}`), t === name);
-  if (name === "conditions") setTimeout(() => state.map.invalidateSize(), 0);
+  for (const t of ["route", "conditions", "planner", "suggest", "plans"]) show($(`#tab-${t}`), t === name);
   if (name === "plans") refreshPlans();
 }
 
-function selectSite(site) {
+function selectSite(site, { keepRoute = false } = {}) {
   state.site = site;
-  if (state.marker) state.marker.remove();
-  state.marker = L.marker([site.lat, site.lon]).addTo(state.map);
-  state.map.setView([site.lat, site.lon], Math.max(state.map.getZoom(), 12));
+  $("#route-site").textContent = `from ${site.name}`;
+  if (!keepRoute) { route.points = [[site.lat, site.lon]]; redrawRoute(); }
+  state.map.setView([site.lat, site.lon], Math.max(state.map.getZoom(), 15));
   $("#site-notes").textContent = site.notes;
   $("#site-links").innerHTML =
     `<a target="_blank" rel="noopener" href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${site.tideStation}">NOAA tide station</a> · ` +
     `<a target="_blank" rel="noopener" href="https://www.ndbc.noaa.gov/station_page.php?station=${site.buoy}">Live buoy ${site.buoy.toUpperCase()}</a> · ` +
     `<a target="_blank" rel="noopener" href="https://forecast.weather.gov/MapClick.php?lat=${site.lat}&lon=${site.lon}">NWS forecast</a>`;
   loadConditions();
+  loadParking(site);
 }
 
+// ---------- Map clicks ----------
+async function onMapClick(e) {
+  const p = [e.latlng.lat, e.latlng.lng];
+  if (route.drawing) { route.points.push(p); redrawRoute(); return; }
+  const pop = L.popup().setLatLng(e.latlng).setContent(`<div class="small">Looking up depth and reef type…</div>`).openOn(state.map);
+  const [depth, hab] = await Promise.all([depthAt(...p), habitatAt(...p).catch(() => null)]);
+  const div = document.createElement("div");
+  div.className = "small";
+  div.innerHTML = `<strong>${depth != null ? `${Math.round(depth)} ft deep` : "Depth unavailable"}</strong><br>
+    ${hab ? `${esc(hab.cls)}${hab.detail && hab.detail !== hab.cls ? ` (${esc(hab.detail)})` : ""}${hab.zone ? `<br><span class="muted">${esc(hab.zone)}</span>` : ""}` : `<span class="muted">No reef map data here</span>`}
+    <br><button class="btn small" style="margin-top:.4rem">Use as entry point</button>`;
+  div.querySelector("button").onclick = () => {
+    state.map.closePopup();
+    $("#site-select").value = "custom";
+    selectSite(customSite(...p));
+  };
+  pop.setContent(div);
+}
+
+function setDrawing(on) {
+  route.drawing = on;
+  $("#btn-draw").textContent = on ? "✅ Done drawing" : "✏️ Draw route";
+  $("#btn-draw").classList.toggle("active", on);
+  $("#map").classList.toggle("drawing", on);
+  $("#draw-hint").textContent = on ? "Tap the map to add waypoints." : "";
+}
+
+// ---------- Wrecks & artificial reefs ----------
+async function loadWrecks() {
+  try {
+    state.reefs = await loadArtificialReefs();
+    wreckLayer.clearLayers();
+    for (const r of state.reefs) {
+      const vessel = /vessel/i.test(r.type);
+      L.circleMarker([r.lat, r.lon], {
+        radius: vessel ? 6 : 4, weight: 1.5, color: "#fff",
+        fillColor: vessel ? "#d9480f" : "#f59f00", fillOpacity: .95
+      }).bindPopup(`<strong>${esc(r.name)}</strong><br>${esc(r.material || r.type)}<br>
+        Depth ${fmt(r.depthFt)} ft${r.reliefFt ? `, relief ${fmt(r.reliefFt)} ft` : ""}<br>
+        <span class="muted">${esc(r.description)}${r.deployed ? ` · deployed ${esc(r.deployed)}` : ""}</span>`)
+        .addTo(wreckLayer);
+    }
+    renderRoute();
+  } catch (err) { console.warn("Artificial reefs failed", err); }
+}
+
+// ---------- Route ----------
+function redrawRoute() {
+  route.markers.forEach(m => m.remove());
+  route.line?.remove(); route.backLine?.remove();
+  route.markers = route.points.map((p, i) => {
+    const m = L.marker(p, {
+      draggable: i > 0,
+      icon: L.divIcon({ className: "wp", html: `<span>${i === 0 ? "E" : i}</span>`, iconSize: [26, 26] })
+    }).addTo(state.map);
+    if (i > 0) {
+      m.on("dragend", () => { route.points[i] = [m.getLatLng().lat, m.getLatLng().lng]; redrawRoute(); });
+      m.on("contextmenu", () => { route.points.splice(i, 1); redrawRoute(); });
+    }
+    return m;
+  });
+  if (route.points.length > 1) {
+    route.line = L.polyline(route.points, { color: "#22d3ee", weight: 4 }).addTo(state.map);
+    const mode = $("#return-mode").value;
+    if (mode === "direct") route.backLine = L.polyline([route.points.at(-1), route.points[0]], { color: "#22d3ee", weight: 3, dashArray: "6 8" }).addTo(state.map);
+  }
+  renderRoute();
+  fetchRouteDetails();
+}
+
+let detailsTimer;
+function fetchRouteDetails() {
+  clearTimeout(detailsTimer);
+  detailsTimer = setTimeout(async () => {
+    const pts = route.points.slice();
+    const key = p => p.map(v => v.toFixed(5)).join(",");
+    await Promise.all(pts.map(async p => {
+      const k = key(p);
+      if (route.details[k]) return;
+      const [depth, hab] = await Promise.all([depthAt(...p), habitatAt(...p).catch(() => null)]);
+      route.details[k] = { depth, hab };
+    }));
+    route.habitats = pts.length > 1 ? await habitatsAlong(pts).catch(() => []) : [];
+    renderRoute();
+  }, 400);
+}
+
+function routeOptions() {
+  const m = hourAt("marine");
+  return {
+    speedFtMin: parseFloat($("#route-speed").value) || 100,
+    returnMode: $("#return-mode").value,
+    currentKn: m?.currentKn ?? 0, currentDirTo: m?.currentDir ?? null
+  };
+}
+
+function renderRoute() {
+  if (!state.map) return;
+  const legsEl = $("#route-legs"), sumEl = $("#route-summary"), thingsEl = $("#route-things");
+  if (route.points.length < 2) {
+    legsEl.innerHTML = ""; thingsEl.innerHTML = "";
+    sumEl.innerHTML = `Turn on <strong>Draw route</strong> above the map and tap to add waypoints from your entry.`;
+    return;
+  }
+  const opts = routeOptions();
+  const r = buildLegs(route.points, opts);
+  route.legsInfo = r;
+  const key = p => p.map(v => v.toFixed(5)).join(",");
+  const det = p => route.details[key(p)] || {};
+  const depths = route.points.map(p => det(p).depth).filter(d => d != null);
+  const maxDepth = depths.length ? Math.max(...depths) : null;
+
+  // Things to see near the route: wrecks/artificial reefs within 300 ft of any leg.
+  const near = [];
+  for (const reef of state.reefs || []) {
+    let best = Infinity;
+    for (const leg of r.legs) best = Math.min(best, distToSegmentFt([reef.lat, reef.lon], leg.from, leg.to));
+    if (best <= 300) near.push({ reef, off: best });
+  }
+  near.sort((a, b) => a.off - b.off);
+  route.things = near;
+
+  // Compare to battery and gas from the planner tab.
+  const p = getPlanInputs();
+  const batteryUsable = p.burnTimeMin * (1 - p.batteryReservePct / 100);
+  const scootMin = isFinite(r.totalCurrentMin) && opts.currentKn ? r.totalCurrentMin : r.totalStillMin;
+  const ata = (maxDepth ?? p.depthFt) / 33 + 1;
+  const gasPsi = p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * scootMin;
+  const endPsi = p.startPsi - gasPsi;
+  const warn = [];
+  if (scootMin > batteryUsable) warn.push(`Route needs ${Math.round(scootMin)} min of scooting but you only have ${Math.round(batteryUsable)} min before your battery reserve.`);
+  if (endPsi < p.reservePsi) warn.push(`At ${Math.round(maxDepth ?? p.depthFt)} ft this route would bring you back with about ${Math.round(endPsi)} psi, under your ${p.reservePsi} psi reserve.`);
+  if (!isFinite(r.totalCurrentMin) && opts.currentKn) warn.push("Some legs point into a current your scoot speed can't beat.");
+
+  sumEl.innerHTML = `
+    <div class="results-grid">
+      <div><div class="muted small">Total distance</div><div class="big">${fmt(r.totalFt / 3)} yd</div></div>
+      <div><div class="muted small">Scoot time at ${opts.speedFtMin} ft/min</div><div class="big">${fmt(r.totalStillMin)} min</div>
+        <div class="small muted">${opts.currentKn ? `${isFinite(r.totalCurrentMin) ? fmt(r.totalCurrentMin) + " min" : "not possible"} with ${fmt(opts.currentKn, 1)} kn current flowing ${compass(opts.currentDirTo)}` : ""}</div></div>
+      <div><div class="muted small">Turn around</div><div class="big">${r.turnAt ? fmt(r.turnAt.stillMin) : "–"} min</div><div class="small muted">at waypoint ${route.points.length - 1}</div></div>
+      <div><div class="muted small">Max depth on route</div><div class="big">${maxDepth != null ? fmt(maxDepth) + " ft" : "–"}</div><div class="small muted">${depths.length < route.points.length ? "loading or unavailable" : "NOAA NCEI bathymetry"}</div></div>
+    </div>
+    ${warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}`;
+
+  const n = route.points.length - 1;
+  const label = i => (i === 0 || i === r.path.length - 1) && opts.returnMode !== "none" && (i === 0 || r.path[i] === route.points[0]) ? "Entry" : `WP ${i <= n ? i : 2 * n - i}`;
+  legsEl.innerHTML = `<thead><tr><th>#</th><th>Leg</th><th>Heading</th><th>Scoot</th><th>Clock</th><th>Depth at end</th><th>Bottom</th></tr></thead><tbody>` +
+    r.legs.map((L_, i) => {
+      const d = det(L_.to);
+      return `<tr class="${L_.returning ? "ret" : ""}">
+        <td>${i + 1}</td>
+        <td>${label(i)} → ${label(i + 1)}<br><span class="muted small">${fmt(L_.distanceFt)} ft</span></td>
+        <td><strong>${String(Math.round(L_.bearingMag)).padStart(3, "0")}° M</strong><br><span class="muted small">${compassWord(L_.bearingMag)}</span></td>
+        <td>${fmt(L_.stillMin, 1)} min</td>
+        <td>${fmt(L_.startMin + L_.stillMin, 1)}</td>
+        <td>${d.depth != null ? fmt(d.depth) + " ft" : "–"}</td>
+        <td class="small">${d.hab ? esc(d.hab.cls) : "–"}</td></tr>`;
+    }).join("") + `</tbody>`;
+
+  const habs = route.habitats || [];
+  thingsEl.innerHTML = `<h2>Things to see</h2><ul class="things">` +
+    (near.length ? near.slice(0, 8).map(x => `<li><strong>${esc(x.reef.name)}</strong>: ${esc(x.reef.material || x.reef.type)}, ${fmt(x.reef.depthFt)} ft, ${fmt(x.off)} ft off your route</li>`).join("") : "") +
+    (habs.length ? `<li>Bottom types you'll cross: ${habs.map(esc).join(", ")}</li>` : "") +
+    (!near.length && !habs.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
+    `</ul><p class="muted small">Headings are magnetic (about ${DEFAULT_VARIATION_W}° W variation). Times assume a constant ${opts.speedFtMin} ft/min. Right-click (long-press) a waypoint to delete it.</p>`;
+}
+
+// ---------- Parking ----------
+async function loadParking(site) {
+  const el = $("#parking");
+  parkingLayer.clearLayers();
+  el.innerHTML = `<p class="muted">Finding parking near ${esc(site.name)}…</p>`;
+  $("#streetview").innerHTML = "";
+  try {
+    const lots = await findParking(site.lat, site.lon);
+    if (state.site !== site) return;
+    lots.forEach((p, i) => L.marker([p.lat, p.lon], {
+      icon: L.divIcon({ className: "pk", html: "P", iconSize: [22, 22] })
+    }).bindTooltip(`${p.name} · ${Math.round(p.distanceFt / 3)} yd to entry`).on("click", () => showStreetView(p)).addTo(parkingLayer));
+    el.innerHTML = (lots.length ? `<ul class="parking-list">` + lots.map((p, i) => `
+      <li><div><strong>${esc(p.name)}</strong><br>
+        <span class="muted small">${Math.round(p.distanceFt / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
+        <div class="actions">
+          <a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions</a>
+          <button class="btn small ghost" data-sv="${i}">Street View</button>
+        </div></li>`).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile.</p>`) +
+      `<p class="small"><a target="_blank" rel="noopener" href="${directionsUrl(site.lat, site.lon)}">Directions to the beach entry</a> · <a target="_blank" rel="noopener" href="${streetViewUrl(site.lat, site.lon)}">Street View at entry</a></p>`;
+    el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
+    if (lots[0]) showStreetView(lots[0]);
+  } catch (err) {
+    el.innerHTML = `<p class="msg">Couldn't load parking: ${esc(err.message)}</p>
+      <p class="small"><a target="_blank" rel="noopener" href="${directionsUrl(site.lat, site.lon)}">Directions to the beach entry</a></p>`;
+  }
+}
+
+function showStreetView(p) {
+  const el = $("#streetview");
+  if (GOOGLE_MAPS_EMBED_KEY) {
+    el.innerHTML = `<iframe class="sv" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${streetViewEmbed(GOOGLE_MAPS_EMBED_KEY, p.lat, p.lon)}"></iframe>`;
+  } else {
+    el.innerHTML = `<a class="btn ghost" target="_blank" rel="noopener" href="${streetViewUrl(p.lat, p.lon)}">Open Street View of ${esc(p.name)} ↗</a>`;
+  }
+}
+
+// ---------- Suggestions ----------
+function applyParsed(prefs) {
+  $$("#interest-boxes input").forEach(b => { b.checked = prefs.interests.has(b.value); });
+  if (prefs.maxDepthFt) $("#suggest-depth").value = prefs.maxDepthFt;
+  if (prefs.maxScootMin) $("#suggest-time").value = prefs.maxScootMin;
+  if (prefs.area) $("#suggest-area").value = prefs.area;
+}
+
+async function runSuggest() {
+  const el = $("#suggest-results");
+  const prefs = {
+    interests: new Set($$("#interest-boxes input:checked").map(b => b.value)),
+    maxDepthFt: +$("#suggest-depth").value, maxScootMin: +$("#suggest-time").value,
+    area: $("#suggest-area").value
+  };
+  if (!state.reefs) { el.innerHTML = `<p class="muted">Loading the wreck list…</p>`; await loadWrecks(); }
+  const ratings = { [state.site.id]: state.rating };
+  const list = suggestDives({ sites: SITES, reefs: state.reefs || [], prefs, speedFtMin: parseFloat($("#route-speed").value) || 100, ratings });
+  if (!list.length) { el.innerHTML = `<p class="muted">Nothing matched. Try a deeper limit, a longer scoot time or fewer interests.</p>`; return; }
+  el.innerHTML = `<h2>Suggested dives</h2>` + list.map((s, i) => `
+    <div class="suggestion">
+      <div><strong>${esc(s.title)}</strong> <span class="pill">${esc(s.reasons.join(", "))}</span><br>
+      <span class="small muted">${esc(s.detail)}</span></div>
+      <button class="btn small" data-plan="${i}">Plan this</button>
+    </div>`).join("") + `<p class="muted small">Conditions are only checked for the site you have selected. Always check the Conditions tab for your pick.</p>`;
+  el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => planSuggestion(list[+b.dataset.plan]));
+}
+
+function planSuggestion(s) {
+  $("#site-select").value = s.site.id;
+  selectSite(s.site);
+  if (s.target) route.points = [[s.site.lat, s.site.lon], [s.target.lat, s.target.lon]];
+  $("#return-mode").value = "retrace";
+  $("#plan-name").value = s.title;
+  redrawRoute();
+  if (s.target) state.map.fitBounds(L.latLngBounds(route.points).pad(0.4));
+  switchTab("route");
+  document.querySelector(".map-card").scrollIntoView({ behavior: "smooth" });
+}
+
+// ---------- Conditions ----------
 async function loadConditions() {
-  const { lat, lon, tideStation } = state.site;
+  const site = state.site;
+  const { lat, lon, tideStation } = site;
   const date = $("#dive-date").value;
   $("#rating").innerHTML = `<span class="muted">Loading live data…</span>`;
   const [tides, weather, marine, alerts] = await Promise.allSettled([
     fetchTides(tideStation, date), fetchWeather(lat, lon, date), fetchMarine(lat, lon, date), fetchAlerts(lat, lon)
   ]);
+  if (state.site !== site) return;
   state.data = {
     tides: tides.value, weather: weather.value, marine: marine.value, alerts: alerts.value,
     errors: [["NOAA tides", tides], ["wind forecast", weather], ["marine forecast", marine], ["NWS alerts", alerts]]
       .filter(([, r]) => r.status === "rejected").map(([src, r]) => `${src} (${r.reason.message})`)
   };
   renderConditions();
+  renderRoute();
 }
 
 function selectedHourIndex() {
@@ -204,7 +480,6 @@ function selectedHourIndex() {
 function hourAt(kind) { return state.data[kind]?.hours?.[selectedHourIndex()]; }
 function diveDateTime() { return new Date(`${$("#dive-date").value}T${$("#dive-time").value}`); }
 const timeStr = d => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-
 function stat(k, v, s = "") { return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
 
 function renderConditions() {
@@ -213,6 +488,7 @@ function renderConditions() {
 
   // Rating
   const r = rateConditions({ windKn: w?.windKn, gustKn: w?.gustKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn });
+  state.rating = r.level;
   $("#rating").innerHTML = `<div class="badge ${r.level}">${r.level}</div><div><strong>At ${esc($("#dive-time").value)} entry</strong><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 
   // Stats
@@ -291,20 +567,24 @@ function renderPlan() {
     ${r.warnings.map(w => `<div class="warn ${w.level}">${esc(w.text)}</div>`).join("")}`;
 }
 
+// ---------------- Saved plans ----------------
 async function saveCurrentPlan() {
   const msg = $("#save-msg");
   const name = $("#plan-name").value.trim() || `${state.site.name} ${$("#dive-date").value}`;
   const { inputs, results } = state.lastPlan;
   const w = hourAt("weather"), m = hourAt("marine");
+  const r = route.legsInfo;
   try {
     await store.savePlan({
       name,
       site: { id: state.site.id, name: state.site.name, lat: state.site.lat, lon: state.site.lon },
       dive_date: $("#dive-date").value,
       dive_time: $("#dive-time").value,
-      inputs,
-      results: { distanceFt: results.distanceFt, turnMin: results.turnMin, scooterMin: results.scooterMin, endPsi: results.endPsi, limitedBy: results.limitedBy },
-      conditions: { windKn: w?.windKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn, waterF: m?.waterF }
+      inputs: { ...inputs, route: { points: route.points, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100 } },
+      results: r && route.points.length > 1
+        ? { distanceFt: r.totalFt, turnMin: r.turnAt?.stillMin, scooterMin: r.totalStillMin, waypoints: route.points.length - 1 }
+        : { distanceFt: results.distanceFt, turnMin: results.turnMin, scooterMin: results.scooterMin, endPsi: results.endPsi, limitedBy: results.limitedBy },
+      conditions: { windKn: w?.windKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn, waterF: m?.waterF, rating: state.rating }
     });
     msg.className = "msg ok"; msg.textContent = "Saved.";
   } catch (err) { msg.className = "msg"; msg.textContent = err.message; }
@@ -314,11 +594,11 @@ async function refreshPlans() {
   const el = $("#plans-list");
   try {
     const plans = await store.listPlans();
-    if (!plans.length) { el.innerHTML = `<p class="muted">No saved plans yet. Build one on the Dive plan tab.</p>`; return; }
+    if (!plans.length) { el.innerHTML = `<p class="muted">No saved plans yet. Draw a route and save it from the Route tab.</p>`; return; }
     el.innerHTML = plans.map(p => `
       <div class="plan-item">
         <div><strong>${esc(p.name)}</strong><br>
-          <span class="small muted">${esc(p.site?.name)} · ${esc(p.dive_date)} ${esc(p.dive_time)} · turn at ${fmt(ftToYd(p.results?.distanceFt))} yd / ${fmt(p.results?.turnMin)} min</span></div>
+          <span class="small muted">${esc(p.site?.name)} · ${esc(p.dive_date)} ${esc(p.dive_time)} · ${fmt(p.results?.distanceFt / 3)} yd, ${fmt(p.results?.scooterMin)} min scooting</span></div>
         <div class="actions">
           <button class="btn small" data-load="${esc(p.id)}">Open</button>
           <button class="btn small ghost" data-del="${esc(p.id)}">Delete</button>
@@ -339,10 +619,18 @@ function openPlan(p) {
   $("#dive-date").value = p.dive_date >= today ? p.dive_date : today;
   $("#dive-time").value = p.dive_time || "09:00";
   $("#plan-name").value = p.name;
-  setPlanInputs(p.inputs);
+  const { route: rt, ...inputs } = p.inputs || {};
+  setPlanInputs(inputs);
   selectSite(site);
+  if (rt?.points?.length) {
+    route.points = rt.points;
+    $("#return-mode").value = rt.returnMode || "retrace";
+    $("#route-speed").value = rt.speedFtMin || 100;
+    redrawRoute();
+    if (route.points.length > 1) state.map.fitBounds(L.latLngBounds(route.points).pad(0.3));
+  }
   renderPlan();
-  switchTab("planner");
+  switchTab("route");
 }
 
 // ---------------- Boot ----------------

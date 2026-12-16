@@ -5,7 +5,10 @@ A free, static web app for planning scooter (DPV) beach dives in South Florida.
 - **Conditions:** live NOAA tide predictions, Open-Meteo wind, seas, swell, water temperature and ocean current, NWS alerts, and a Good / Fair / Poor call for your entry time.
 - **Dive plan:** turn-point distance and time from scooter speed, burn time, battery reserve, current, depth and gas. It also tells you whether you could kick home if the scooter dies at the turn.
 - **Accounts:** email and password logins through Supabase. Sign-up only works with an invite link you share, or you add people yourself. Visitors do not need a Claude account.
-- **Saved plans:** each user's plans are private to them.
+- **Map and route:** satellite, street and ocean basemaps with the FWC Unified Florida Reef Tract Map (reef habitat), FWC artificial reefs and wrecks, NOAA NCEI bathymetry and OpenStreetMap parking. Draw waypoints from your entry to get a dive card with magnetic headings, scoot times at 100 ft/min, depths, bottom type and wrecks near the route.
+- **Suggest a dive:** describe what you want to see (or tick boxes) and get beach sites and wrecks you can reach at your scoot speed. It's rule-based for now and built so an AI chat can be added later.
+- **Getting there:** nearest public parking, Google Maps directions and Street View.
+- **Saved plans:** each user's plans, routes included, are private to them.
 
 Everything runs on free tiers: GitHub Pages (hosting), Supabase Free (logins and database), and keyless public data APIs.
 
@@ -38,6 +41,9 @@ Google users still need an invite code: after their first Google sign-in, the si
    - Authorized redirect URIs: `https://qzpuvwkfwxugrykwdpce.supabase.co/auth/v1/callback`
 4. Copy the **Client ID** and **Client secret** into Supabase **Authentication → Sign In / Providers → Google**, turn it on, and save. The client secret goes only into Supabase, never into the site code.
 
+### 5. Street View inside the page (optional)
+Without a key, Street View opens in a new tab. To show it inside the page, create a **Maps Embed API** key in Google Cloud (the Embed API has no per-use charge, but Google requires a billing account on the project), restrict it to `https://dive.patrickmkiel.com/*`, and paste it into `GOOGLE_MAPS_EMBED_KEY` in `js/config.js`.
+
 ## Giving people access
 - **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
 - **Invite link:** share `https://dive.patrickmkiel.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
@@ -60,6 +66,11 @@ Google users still need an invite code: after their first Google sign-in, the si
 - `js/app.js`: UI wiring
 - `js/data.js`: NOAA, Open-Meteo and NWS feeds, plus the conditions rating
 - `js/planner.js`: DPV, gas and no-deco math (pure functions)
+- `js/layers.js`: reef map, wreck, bathymetry and basemap layers plus depth/habitat lookups
+- `js/route.js`, `js/geo.js`: waypoint legs, headings and times
+- `js/parking.js`: OpenStreetMap parking and Google Maps links
+- `js/suggest.js`: dive suggestions and the free-text request parser
+- `js/login-scene.js`: login background and diver animation
 - `js/sites.js`: dive sites (approximate coordinates; edit freely)
 - `js/store.js`: Supabase auth and saved plans, with a localStorage fallback
 - `supabase/schema.sql`: database setup

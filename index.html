@@ -100,14 +100,8 @@
 
   <!-- ===== App ===== -->
   <main id="app-view" class="hidden">
-    <nav class="tabs">
-      <button class="tab active" data-tab="conditions">Conditions</button>
-      <button class="tab" data-tab="planner">Dive plan</button>
-      <button class="tab" data-tab="plans">My plans</button>
-    </nav>
-
     <section class="controls card">
-      <label>Site
+      <label>Entry site
         <select id="site-select"></select>
       </label>
       <label>Date <input type="date" id="dive-date"></label>
@@ -115,34 +109,78 @@
       <button id="btn-refresh" class="btn">Load conditions</button>
     </section>
 
-    <!-- Conditions -->
-    <section id="tab-conditions" class="tab-panel">
+    <section class="card map-card">
+      <div class="map-toolbar">
+        <button id="btn-draw" class="btn small">✏️ Draw route</button>
+        <button id="btn-undo" class="btn small ghost">Undo</button>
+        <button id="btn-clear" class="btn small ghost">Clear</button>
+        <label class="inline">Return
+          <select id="return-mode">
+            <option value="retrace">Retrace route</option>
+            <option value="direct">Straight back to entry</option>
+            <option value="none">One way (drift exit)</option>
+          </select>
+        </label>
+        <label class="inline">Scoot speed <input type="number" id="route-speed" value="100" min="20" step="5"> ft/min</label>
+        <span id="draw-hint" class="muted small"></span>
+      </div>
+      <div id="map"></div>
+      <p class="muted small map-help">Tap anywhere on the map to see depth and reef type there. Turn on <strong>Draw route</strong> and tap to drop waypoints from your entry; drag them to adjust.</p>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="route">Route</button>
+      <button class="tab" data-tab="conditions">Conditions</button>
+      <button class="tab" data-tab="planner">Gas &amp; battery</button>
+      <button class="tab" data-tab="suggest">Suggest a dive</button>
+      <button class="tab" data-tab="plans">My plans</button>
+    </nav>
+
+    <!-- Route -->
+    <section id="tab-route" class="tab-panel">
       <div class="grid two">
         <div class="card">
-          <div id="map"></div>
-          <p class="muted small">Tap the map to plan a custom spot.</p>
-          <p id="site-notes" class="small"></p>
-          <p id="site-links" class="small"></p>
+          <h2>Dive card <span class="muted small" id="route-site"></span></h2>
+          <div id="route-summary" class="muted">Draw a route on the map to get waypoint directions.</div>
+          <div class="table-wrap"><table id="route-legs"></table></div>
+          <div id="route-things"></div>
+          <div class="route-actions">
+            <label>Plan name <input type="text" id="plan-name" placeholder="e.g. Breakers north ledge"></label>
+            <button id="btn-save-plan" class="btn">Save plan</button>
+            <button id="btn-print" class="btn ghost">Print dive card</button>
+            <span id="save-msg" class="msg"></span>
+          </div>
         </div>
+        <div class="card">
+          <h2>Getting there</h2>
+          <div id="parking"><p class="muted">Pick a site to find parking.</p></div>
+          <div id="streetview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Conditions -->
+    <section id="tab-conditions" class="tab-panel hidden">
+      <div class="grid two">
         <div>
           <div id="rating" class="card rating"></div>
           <div class="grid stats" id="stats"></div>
           <div id="alerts"></div>
         </div>
-      </div>
-      <div class="grid two">
         <div class="card">
           <h2>Tides <span class="muted small" id="tide-station"></span></h2>
           <ul id="tides" class="tides"></ul>
+          <p id="site-notes" class="small"></p>
+          <p id="site-links" class="small"></p>
         </div>
-        <div class="card">
-          <h2>Hour by hour</h2>
-          <div class="table-wrap"><table id="hourly"></table></div>
-        </div>
+      </div>
+      <div class="card">
+        <h2>Hour by hour</h2>
+        <div class="table-wrap"><table id="hourly"></table></div>
       </div>
     </section>
 
-    <!-- Planner -->
+    <!-- Gas & battery -->
     <section id="tab-planner" class="tab-panel hidden">
       <div class="grid two">
         <form id="plan-form" class="card plan-form">
@@ -184,14 +222,30 @@
             <label>SAC (cu ft/min) <input type="number" name="sacCuftMin" min="0.2" step="0.05"></label>
           </div>
         </form>
-        <div>
-          <div id="plan-results" class="card"></div>
-          <div class="card">
-            <label>Plan name <input type="text" id="plan-name" placeholder="e.g. Breakers north ledge"></label>
-            <button id="btn-save-plan" class="btn">Save plan</button>
-            <span id="save-msg" class="msg"></span>
+        <div id="plan-results" class="card"></div>
+      </div>
+    </section>
+
+    <!-- Suggest -->
+    <section id="tab-suggest" class="tab-panel hidden">
+      <div class="grid two">
+        <form id="suggest-form" class="card">
+          <h2>What do you want to see?</h2>
+          <label>Describe your dive
+            <textarea id="suggest-text" rows="3" placeholder="e.g. A shallow wreck or ledges with turtles in Palm Beach, under 40 ft, about 30 minutes of scooting"></textarea>
+          </label>
+          <div id="interest-boxes" class="chips"></div>
+          <div class="row">
+            <label>Area
+              <select id="suggest-area"><option value="">Anywhere</option><option>Palm Beach</option><option>Broward</option><option>Miami-Dade</option></select>
+            </label>
+            <label>Max depth (ft) <input type="number" id="suggest-depth" value="60" min="10" step="5"></label>
+            <label>Max scoot time, round trip (min) <input type="number" id="suggest-time" value="40" min="5" step="5"></label>
           </div>
-        </div>
+          <button class="btn" type="submit">Suggest dives</button>
+          <p class="muted small">Wrecks and artificial reefs come from FWC's public deployment list, filtered to ones you can reach from a beach entry at your scoot speed.</p>
+        </form>
+        <div id="suggest-results" class="card"><p class="muted">Suggestions show here.</p></div>
       </div>
     </section>
 
@@ -201,8 +255,8 @@
     </section>
 
     <footer class="disclaimer">
-      For planning only. Forecasts and table limits can be wrong. Dive within your training, follow your computer, fly a dive flag and check local conditions before entering the water.
-      Data: NOAA CO-OPS, NOAA NWS, Open-Meteo, OpenStreetMap.
+      For planning only. Forecasts, chart depths and reef maps can be wrong or out of date. Dive within your training, follow your computer, fly a dive flag and check conditions on site.<br>
+      Data: NOAA CO-OPS, NOAA NWS, NOAA NCEI, FWC/FWRI Unified Florida Reef Tract Map, FWC Artificial Reefs, Open-Meteo, OpenStreetMap, Esri.
     </footer>
   </main>
 
