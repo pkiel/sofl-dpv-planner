@@ -198,8 +198,10 @@
           <form id="plan-form" class="section plan-form">
             <div class="section-title">Dive</div>
             <div class="row">
+              <div class="field"><label>Rig</label><select name="rig"><option value="oc">Open circuit</option><option value="ccr">CCR</option></select></div>
               <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" max="200" step="1"></div>
-              <div class="field"><label>Gas</label><select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option></select></div>
+              <div class="field"><label id="lbl-gas">Gas</label><select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option><option value="50">EAN50</option></select></div>
+              <div class="field ccr-only"><label>Setpoint (ppO2)</label><input type="number" name="setpoint" min="0.7" max="1.4" step="0.1"></div>
               <div class="field"><label>Max runtime</label><input type="number" name="maxRuntimeMin" min="0" step="1" title="Minutes, 0 = no limit"></div>
             </div>
             <div class="section-title">Scooter</div>
@@ -223,14 +225,24 @@
               <div class="field"><label>Kick speed</label><input type="number" name="swimSpeedFtMin" min="10" step="5" title="ft/min if the scooter fails"></div>
             </div>
             <button type="button" id="btn-use-current" class="btn ghost small">Use forecast current</button>
-            <div class="section-title">Gas</div>
+            <div class="section-title" id="title-gas">Gas</div>
             <div class="row">
-              <div class="field"><label>Cylinder (cu ft)</label><input type="number" name="cylCuft" min="10" step="0.1"></div>
-              <div class="field"><label>Rated psi</label><input type="number" name="cylRatedPsi" min="1000" step="100"></div>
+              <div class="field wide"><label id="lbl-cyl">Cylinder</label><select name="cylId" id="cyl-select"></select></div>
+              <div class="field"><label>Capacity (cu ft)</label><input type="number" name="cylCuft" min="10" step="0.1"></div>
+              <div class="field"><label>Rated psi</label><input type="number" name="cylRatedPsi" min="1000" step="10"></div>
               <div class="field"><label>Start psi</label><input type="number" name="startPsi" min="500" step="50"></div>
-              <div class="field"><label>Reserve psi</label><input type="number" name="reservePsi" min="0" step="50"></div>
-              <div class="field"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05"></div>
+              <div class="field oc-only"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05" title="Your normal relaxed SAC"></div>
             </div>
+            <div class="section-title"><span id="title-reserve">Reserve</span> <span class="muted" id="reserve-sub"></span></div>
+            <div class="row">
+              <div class="field wide oc-only"><label>Method</label><select name="reserveMode"><option value="gue">GUE min gas</option><option value="fixed">Fixed psi</option></select></div>
+              <div class="field fixed-only"><label>Reserve psi</label><input type="number" name="reservePsi" min="0" step="50"></div>
+              <div class="field gue-only"><label id="lbl-tow">Tow speed (ft/min)</label><input type="number" name="towSpeedFtMin" min="20" step="5" title="Speed home while a buddy tows you"></div>
+              <div class="field gue-only"><label>Stressed SAC</label><input type="number" name="stressSacCuftMin" min="0.3" step="0.05" title="cu ft/min per diver while dealing with a problem"></div>
+              <div class="field gue-only"><label>Solve time (min)</label><input type="number" name="problemMin" min="0" step="0.5" title="Time at max depth before heading home"></div>
+              <div class="field ccr-only"><label>Scoot home at (ft)</label><input type="number" name="bailoutDepthFt" min="0" step="1" title="Climb to this depth (33 ft = 2 ATA) for the ride home on bailout"></div>
+            </div>
+            <p class="hint" id="reserve-hint"></p>
           </form>
           <form id="profile-form" class="section plan-form" onsubmit="return false">
             <div class="section-title">My defaults <span class="muted">loaded every time you sign in</span></div>

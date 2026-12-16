@@ -29,7 +29,33 @@ export function groundSpeeds(speed, current, mode) {
   }
 }
 
+// Common US cylinders. Capacity is at the listed fill pressure, so psi per cu ft = psi / cuft.
+// Doubles are two manifolded cylinders: twice the gas at the same pressure.
+export const CYLINDERS = [
+  { id: "al40", name: "AL40", cuft: 40, psi: 3000 },
+  { id: "al80", name: "AL80", cuft: 77.4, psi: 3000 },
+  { id: "lp85", name: "LP85", cuft: 85, psi: 2640 },
+  { id: "lp95", name: "LP95", cuft: 95, psi: 2640 },
+  { id: "lp104", name: "LP104", cuft: 104, psi: 2640 },
+  { id: "lp108", name: "LP108", cuft: 108, psi: 2640 },
+  { id: "hp100", name: "HP100", cuft: 100, psi: 3442 },
+  { id: "hp120", name: "HP120", cuft: 120, psi: 3442 },
+  { id: "d-al80", name: "2x AL80", cuft: 154.8, psi: 3000, doubles: true },
+  { id: "d-lp85", name: "2x LP85", cuft: 170, psi: 2640, doubles: true },
+  { id: "d-lp95", name: "2x LP95", cuft: 190, psi: 2640, doubles: true },
+  { id: "d-lp104", name: "2x LP104", cuft: 208, psi: 2640, doubles: true },
+  { id: "d-lp108", name: "2x LP108", cuft: 216, psi: 2640, doubles: true },
+  { id: "d-hp100", name: "2x HP100", cuft: 200, psi: 3442, doubles: true },
+  { id: "d-hp120", name: "2x HP120", cuft: 240, psi: 3442, doubles: true }
+];
+export const cylinderById = id => CYLINDERS.find(c => c.id === id) || null;
+export function cylinderLabel(p) {
+  const c = cylinderById(p.cylId);
+  return c ? c.name : `${Math.round(p.cylCuft * 10) / 10} cu ft @ ${p.cylRatedPsi} psi`;
+}
+
 export const DEFAULT_PLAN = {
+  rig: "oc",              // "oc" open circuit, "ccr" rebreather (cylinder and gas are then the bailout)
   depthFt: 30,
   dpvSpeedFtMin: 175,     // about 2 mph cruise
   burnTimeMin: 60,        // run time at that speed
@@ -37,84 +63,159 @@ export const DEFAULT_PLAN = {
   currentKn: 0.5,
   currentMode: "against_out",
   swimSpeedFtMin: 50,     // kicking speed if the scooter dies
-  cylCuft: 77.4,          // AL80
+  cylId: "al80",
+  cylCuft: 77.4,
   cylRatedPsi: 3000,
   startPsi: 3000,
+  reserveMode: "gue",     // "gue" minimum gas for a tow home, "fixed" = reservePsi
   reservePsi: 700,
+  towSpeedFtMin: 100,     // being towed by a buddy (also the CCR bailout return speed)
+  stressSacCuftMin: 1.0,  // per diver, while sorting out a problem
+  problemMin: 1,          // time at depth to sort out the problem before heading home
   sacCuftMin: 0.6,
   o2Pct: 21,
+  setpoint: 1.2,          // CCR loop ppO2
+  bailoutDepthFt: 33,     // CCR: climb to 2 ATA for the bailout scoot home
   maxRuntimeMin: 0         // 0 = no limit
 };
+export const TEXT_KEYS = ["rig", "currentMode", "cylId", "reserveMode"];
+
+const ata = ft => ft / 33 + 1;
+
+// GUE-style ascent: 30 ft/min up to half the max depth, then 10 ft/min (1 min per 10 ft) to `toFt`.
+// Returns the minutes taken and the ATA-minutes breathed (multiply by SAC for cu ft).
+export function ascent(fromFt, toFt, maxFt) {
+  const mid = maxFt / 2;
+  let min = 0, ataMin = 0;
+  const seg = (a, b, rate) => { if (a <= b) return; const t = (a - b) / rate; min += t; ataMin += t * ata((a + b) / 2); };
+  seg(fromFt, Math.max(toFt, mid), 30);
+  seg(Math.min(fromFt, mid), toFt, 10);
+  return { min, ataMin };
+}
+
+// The reserve you must carry to the farthest point from shore, for depth `p.depthFt`.
+// Open circuit (GUE minimum gas): your buddy's scooter tows you home at towSpeedFtMin while you
+// both breathe your gas at the stressed SAC, after problemMin at depth, then a GUE ascent.
+// CCR (bailout): you bail out at max depth, climb to bailoutDepthFt (2 ATA), ride home at the
+// tow speed, then ascend. One diver at the stressed SAC.
+// Returns the fixed part (cu ft) and the cu ft added per foot of distance, plus helpers.
+export function reserveModel(p, homeSpeedFtMin) {
+  const D = p.depthFt, psiPerCuft = p.cylRatedPsi / p.cylCuft;
+  if (p.rig === "ccr") {
+    const sd = Math.min(p.bailoutDepthFt, D);
+    const up = ascent(D, sd, D), out = ascent(sd, 0, D);
+    const fixed = p.stressSacCuftMin * (ata(D) * p.problemMin + up.ataMin + out.ataMin);
+    const perFt = homeSpeedFtMin > 0 ? p.stressSacCuftMin * ata(sd) / homeSpeedFtMin : Infinity;
+    return { kind: "bailout", fixed, perFt, psiPerCuft, scootDepthFt: sd, ascentMin: up.min + out.min };
+  }
+  if (p.reserveMode === "fixed") return { kind: "fixed", fixed: p.reservePsi / psiPerCuft, perFt: 0, psiPerCuft, ascentMin: ascent(D, 0, D).min };
+  const team = 2 * p.stressSacCuftMin;
+  const up = ascent(D, 0, D);
+  const fixed = team * (ata(D) * p.problemMin + up.ataMin);
+  const perFt = homeSpeedFtMin > 0 ? team * ata(D) / homeSpeedFtMin : Infinity;
+  return { kind: "gue", fixed, perFt, psiPerCuft, ascentMin: up.min };
+}
+
+// Reserve needed at `distanceFt` from shore, in cu ft and psi (rounded up to 50 psi), plus time home.
+export function reserveAt(p, distanceFt) {
+  const c = p.currentKn * FT_PER_MIN_PER_KNOT;
+  const home = groundSpeeds(p.towSpeedFtMin, c, p.currentMode).back;
+  const m = reserveModel(p, home);
+  const cuft = m.fixed + m.perFt * distanceFt;
+  const psi = Math.ceil(cuft * m.psiPerCuft / 50) * 50;
+  return { ...m, cuft, psi, homeSpeedFtMin: home, homeMin: home > 0 ? distanceFt / home : Infinity };
+}
 
 export function planDive(input) {
   const p = { ...DEFAULT_PLAN, ...input };
+  const ccr = p.rig === "ccr";
   const warnings = [];
   const o2 = p.o2Pct / 100;
-  const ata = p.depthFt / 33 + 1;
+  const ataD = ata(p.depthFt);
   const psiPerCuft = p.cylRatedPsi / p.cylCuft;
-  const psiPerMin = p.sacCuftMin * ata * psiPerCuft;
+  // On a rebreather the loop is the breathing gas; the cylinder here is bailout and isn't breathed.
+  const psiPerMin = ccr ? 0 : p.sacCuftMin * ataD * psiPerCuft;
 
-  // Ascent at 30 ft/min plus a 3 minute safety stop at 15 ft.
+  // Normal ascent at 30 ft/min plus a 3 minute safety stop at 15 ft.
   const ascentMin = p.depthFt / 30;
   const stopMin = 3;
-  const ascentPsi = p.sacCuftMin * ((ata + 1) / 2) * ascentMin * psiPerCuft
+  const ascentPsi = ccr ? 0 : p.sacCuftMin * ((ataD + 1) / 2) * ascentMin * psiPerCuft
                   + p.sacCuftMin * (15 / 33 + 1) * stopMin * psiPerCuft;
 
-  const gasBottomMin = Math.max(0, (p.startPsi - p.reservePsi - ascentPsi) / psiPerMin);
-  const ead = o2 > 0.21 ? equivalentAirDepth(p.depthFt, o2) : p.depthFt;
+  // No-deco limit. CCR: the loop holds the setpoint, so the equivalent nitrox is setpoint / ATA.
+  const fo2 = ccr ? Math.min(1, p.setpoint / ataD) : o2;
+  const ead = fo2 > 0.21 ? equivalentAirDepth(p.depthFt, fo2) : p.depthFt;
   const ndl = airNDL(ead);
   const mod = maxOperatingDepth(o2);
   const runtimeCap = p.maxRuntimeMin > 0 ? Math.max(0, p.maxRuntimeMin - ascentMin - stopMin) : Infinity;
   const batteryUsableMin = p.burnTimeMin * (1 - p.batteryReservePct / 100);
 
-  const limits = [
-    ["battery", batteryUsableMin],
-    ["gas", gasBottomMin],
-    ["no-deco limit", ndl],
-    ["max runtime", runtimeCap]
-  ];
-  const [limitedBy, scooterMin] = limits.reduce((a, b) => (b[1] < a[1] ? b : a));
-
-  if (p.depthFt > mod) warnings.push({ level: "danger", text: `${p.depthFt} ft is deeper than the ${Math.floor(mod)} ft MOD for ${p.o2Pct}% O2 at 1.4 ppO2.` });
+  if (p.depthFt > mod) warnings.push({ level: "danger", text: `${p.depthFt} ft is deeper than the ${Math.floor(mod)} ft MOD for ${ccr ? "your bailout gas" : `${p.o2Pct}% O2`} at 1.4 ppO2.` });
   if (ndl === 0) warnings.push({ level: "danger", text: "Depth is past recreational no-deco table limits." });
 
   const c = p.currentKn * FT_PER_MIN_PER_KNOT;
   const g = groundSpeeds(p.dpvSpeedFtMin, c, p.currentMode);
-  let distanceFt = 0, turnMin = 0, feasible = true;
+  const r0 = reserveAt(p, 0);
+  const perFtPsi = r0.perFt * psiPerCuft;
+  let distanceFt = 0, feasible = true, limitedBy = "battery";
   if (g.out <= 0 || g.back <= 0) {
     feasible = false;
     warnings.push({ level: "danger", text: `A ${p.currentKn} kn current is as fast as or faster than the scooter (${(p.dpvSpeedFtMin / FT_PER_MIN_PER_KNOT).toFixed(1)} kn). You may not make it back.` });
   } else {
-    distanceFt = scooterMin / (1 / g.out + 1 / g.back);
-    turnMin = distanceFt / g.out;
+    const tf = 1 / g.out + 1 / g.back; // minutes per foot of turn distance, out and back
+    // Each limit as the farthest turn point it allows.
+    const limits = [
+      ["battery", batteryUsableMin / tf],
+      ["no-deco limit", ndl / tf],
+      ["max runtime", runtimeCap / tf]
+    ];
+    if (ccr) {
+      // Bailout in the cylinder has to cover a bailout from the turn point.
+      limits.push(["bailout gas", isFinite(r0.perFt) ? Math.max(0, (p.startPsi / psiPerCuft - r0.fixed) / r0.perFt) : 0]);
+    } else {
+      // At the turn you must still hold the reserve for a tow home from there…
+      limits.push([r0.kind === "gue" ? "gas (tow reserve)" : "gas reserve",
+        isFinite(perFtPsi) ? Math.max(0, (p.startPsi - r0.fixed * psiPerCuft) / (psiPerMin / g.out + perFtPsi)) : 0]);
+      // …and reach the exit with the reserve for an ascent there.
+      limits.push(["gas", Math.max(0, (p.startPsi - r0.fixed * psiPerCuft - ascentPsi) / (psiPerMin * tf))]);
+    }
+    [limitedBy, distanceFt] = limits.reduce((a, b) => (b[1] < a[1] ? b : a));
+    if (!isFinite(r0.perFt)) warnings.push({ level: "danger", text: `The current is faster than a ${p.towSpeedFtMin} ft/min ${ccr ? "bailout ride" : "tow"} home, so there is no safe turn point.` });
   }
+  const scooterMin = feasible ? distanceFt * (1 / g.out + 1 / g.back) : 0;
+  const turnMin = feasible ? distanceFt / g.out : 0;
+  const reserve = reserveAt(p, distanceFt);
 
   const turnPsi = p.startPsi - psiPerMin * turnMin;
   const endPsi = p.startPsi - psiPerMin * scooterMin - ascentPsi;
   const batteryLeftPct = 100 * (1 - scooterMin / p.burnTimeMin);
+  const gasBottomMin = ccr ? Infinity : Math.max(0, (p.startPsi - r0.fixed * psiPerCuft - ascentPsi) / psiPerMin);
 
-  // Scooter failure at the turn point: kick home.
+  // Scooter failure at the turn point with no buddy tow: kick home.
   const swim = groundSpeeds(p.swimSpeedFtMin, c, p.currentMode).back;
   let kickBackMin = Infinity, kickShorePsi = -Infinity, kickSafeDistanceFt = 0;
   if (swim > 0 && feasible) {
-    // Furthest turn point you could still kick home from and surface with your reserve.
-    kickSafeDistanceFt = Math.max(0, (p.startPsi - p.reservePsi - ascentPsi) / (psiPerMin * (1 / g.out + 1.5 / swim)));
     kickBackMin = distanceFt / swim;
-    // Kicking hard against a current burns gas fast, so use 1.5x SAC.
-    kickShorePsi = turnPsi - psiPerMin * 1.5 * kickBackMin - ascentPsi;
+    if (ccr) kickSafeDistanceFt = Infinity;
+    else {
+      // Kicking hard burns gas fast, so use 1.5x SAC. Keep the end-of-dive reserve.
+      const kickPsiPerFt = psiPerMin * 1.5 / swim;
+      kickSafeDistanceFt = Math.max(0, (p.startPsi - r0.fixed * psiPerCuft - ascentPsi) / (psiPerMin / g.out + kickPsiPerFt));
+      kickShorePsi = turnPsi - kickPsiPerFt * distanceFt - ascentPsi;
+    }
   }
-  if (feasible) {
-    if (!isFinite(kickBackMin)) warnings.push({ level: "danger", text: "If the scooter fails at the turn, you can't out-kick the current home. Plan a drift exit or turn sooner." });
-    else if (kickShorePsi < 0) warnings.push({ level: "danger", text: `Kicking home from the turn point would take ${Math.round(kickBackMin)} min and more gas than you'd have. Turn sooner or rely on a buddy tow.` });
-    else if (kickShorePsi < p.reservePsi) warnings.push({ level: "warn", text: `Kicking home from the turn would leave about ${Math.round(kickShorePsi)} psi, under your ${p.reservePsi} psi reserve.` });
+  if (feasible && !ccr) {
+    if (!isFinite(kickBackMin)) warnings.push({ level: "danger", text: "If the scooter fails at the turn and no buddy can tow, you can't out-kick the current home. Plan a drift exit or turn sooner." });
+    else if (kickShorePsi < 0) warnings.push({ level: "warn", text: `Kicking home alone from the turn would take ${Math.round(kickBackMin)} min and more gas than you'd have. The plan relies on a buddy tow.` });
   }
   if (p.currentMode === "with_out" && p.currentKn > 0) warnings.push({ level: "warn", text: "You plan to ride the current out and fight it back. Most DPV divers go into the current first." });
 
   return {
-    feasible, limitedBy,
+    feasible, limitedBy, rig: p.rig,
     scooterMin, turnMin, distanceFt,
     outSpeedFtMin: g.out, backSpeedFtMin: g.back,
-    ata, psiPerMin, gasBottomMin, ascentPsi, turnPsi, endPsi,
+    ata: ataD, psiPerMin, gasBottomMin, ascentPsi, turnPsi, endPsi,
+    reserve, endReservePsi: Math.ceil(r0.fixed * psiPerCuft / 50) * 50,
     ndl, ead, mod, batteryUsableMin, batteryLeftPct,
     kickBackMin, kickShorePsi, kickSafeDistanceFt,
     totalRuntimeMin: scooterMin + ascentMin + stopMin,
