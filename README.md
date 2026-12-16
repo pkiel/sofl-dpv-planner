@@ -90,3 +90,9 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 
 ## Disclaimer
 For planning only. Forecast models, especially ocean current, can be wrong near shore. Dive within your training, follow your computer, fly a dive flag and check conditions on site.
+
+## Parking and beach data
+
+Parking lots and the ocean shoreline for Miami Beach to Jupiter are saved in `data/parking.json`
+(from OpenStreetMap), because the free public Overpass servers are often down. Refresh it now and then with
+`python3 scripts/build_parking.py` (takes about 8 minutes). Outside that stretch the site asks Overpass live.

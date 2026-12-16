@@ -8,7 +8,7 @@ import { buildLegs, compassWord, DEFAULT_VARIATION_W, optimizeOrder, detourOptio
 import { distanceFt } from "./geo.js";
 import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
-import { suggestEntries, knownEntries } from "./entry.js";
+import { suggestEntries } from "./entry.js";
 import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
 import { sheetHTML } from "./plansheet.js";
 import { wireProfile, setProfile, getProfile, DEFAULT_KEYS } from "./profile.js";
@@ -238,7 +238,6 @@ function selectSite(site, { keepRoute = false } = {}) {
     `<a target="_blank" rel="noopener" href="https://www.ndbc.noaa.gov/station_page.php?station=${site.buoy}">Live buoy ${site.buoy.toUpperCase()}</a> · ` +
     `<a target="_blank" rel="noopener" href="https://forecast.weather.gov/MapClick.php?lat=${site.lat}&lon=${site.lon}">NWS forecast</a>`;
   loadConditions();
-  loadParking(site);
 }
 
 // ---------- Map clicks ----------
@@ -489,6 +488,7 @@ function redrawRoute() {
   renderRoute();
   fetchRouteDetails();
   loadEntrySuggestions();
+  refreshParking();
 }
 
 // Zoom to show the entry and every stop.
@@ -578,46 +578,40 @@ function renderStops() {
   });
 }
 
-// Suggested beach entries for the first stop: parking plus the walk to the water.
+// Suggested beach entries for the first stop: real parking lots from OpenStreetMap, with the
+// entry placed on the beach closest to each lot.
 let entryTimer, entryKey = "";
-function loadEntrySuggestions() {
+function loadEntrySuggestions(force = false) {
   const el = $("#entry-suggest");
   if (!el) return;
   if (route.start !== "beach" || route.points.length < 2) { el.innerHTML = ""; entryKey = ""; return; }
   const target = route.points[1], key = pkey(target);
-  if (key === entryKey) return;
+  if (key === entryKey && !force) return;
   entryKey = key;
-  el.innerHTML = `<p class="muted small">Finding the closest beach entries with parking…</p>`;
+  el.innerHTML = `<p class="muted small">Finding beach entries near parking…</p>`;
   clearTimeout(entryTimer);
   entryTimer = setTimeout(async () => {
-    const speedFtMin = parseFloat($("#route-speed").value) || 100;
-    let list = [], fromOsm = true;
-    try { list = await suggestEntries(target, { speedFtMin }); } catch (err) { console.warn("Entry lookup failed", err); }
+    let list;
+    try { list = await suggestEntries(target, { speedFtMin: parseFloat($("#route-speed").value) || 100 }); }
+    catch (err) {
+      if (entryKey !== key) return;
+      el.innerHTML = `<p class="muted small">The OpenStreetMap parking service didn't answer. <button class="btn small ghost" data-retry>Try again</button></p>`;
+      el.querySelector("[data-retry]").onclick = () => loadEntrySuggestions(true);
+      return;
+    }
     if (entryKey !== key) return;
-    if (!list.length) { list = knownEntries(target, { speedFtMin }); fromOsm = false; }
-    route.entryOptions = list;
-    if (!list.length) { el.innerHTML = `<p class="muted small">No public parking with beach access mapped near your first stop. Drag the E marker to set your entry.</p>`; return; }
-    el.innerHTML = `<div class="sub-title">Suggested entries <span class="muted">for ${esc(wpName(target) || "stop 1")}</span></div><ul class="entries">` +
-      list.map((o, i) => `<li><div><strong>${esc(o.name)}</strong>${i === 0 ? ` <span class="pill best">Best</span>` : ""}<br>
-        <span class="muted small">${o.known ? "Known beach entry" : `${fmt(o.walkFt / 3)} yd walk`} · ${fmt(o.scootMin, 1)} min scoot (${fmt(o.scootFt / 3)} yd)${o.fee === "yes" ? " · paid" : o.fee === "no" ? " · free" : ""}</span></div>
-        <button class="btn small ghost" data-entry="${i}">Use</button></li>`).join("") + `</ul>` +
-      (fromOsm ? "" : `<p class="muted small">OpenStreetMap parking is busy right now, so these come from the planner's beach list.</p>`);
+    if (!list.length) { el.innerHTML = `<p class="muted small">No public parking near the beach within 2 miles of your first stop. Drag the E marker to set your entry.</p>`; return; }
+    el.innerHTML = `<div class="sub-title">Suggested entries <span class="muted">closest beach to parking, for ${esc(wpName(target) || "stop 1")}</span></div><ul class="entries">` +
+      list.map((o, i) => `<li><div><strong>Beach by ${esc(o.name)}</strong>${i === 0 ? ` <span class="pill best">Best</span>` : ""}<br>
+        <span class="muted small">${fmt(o.walkFt / 3)} yd walk from parking · ${fmt(o.scootMin, 1)} min scoot (${fmt(o.scootFt / 3)} yd)${o.fee === "yes" ? " · paid" : o.fee === "no" ? " · free" : ""}</span></div>
+        <button class="btn small ghost" data-entry="${i}">Use</button></li>`).join("") + `</ul>`;
     el.querySelectorAll("[data-entry]").forEach(b => b.onclick = () => useEntry(list[+b.dataset.entry]));
   }, 500);
 }
 
 function useEntry(o) {
-  route.walk?.remove(); route.lot?.remove();
-  if (o.known) {
-    const site = SITES.find(s => s.name === o.name);
-    $("#site-select").value = site.id;
-    selectSite(site);
-    return flash(`Entry moved to ${o.name}.`);
-  }
-  route.walk = L.polyline([o.p, o.entry], { color: "#fff", weight: 2, dashArray: "2 6" }).addTo(state.map).bindTooltip(`${fmt(o.walkFt / 3)} yd walk`);
-  route.lot = L.marker(o.p, { icon: L.divIcon({ className: "pk", html: "P", iconSize: [22, 22] }) }).addTo(state.map)
-    .bindTooltip(o.name).on("click", () => showStreetView({ ...o, lat: o.p[0], lon: o.p[1] }));
-  showStreetView({ name: o.name, lat: o.p[0], lon: o.p[1] });
+  parking.selected = pkey(o.p);       // pre-select this lot in Getting there
+  parking.extra = { lat: o.p[0], lon: o.p[1], name: o.name, fee: o.fee, capacity: o.capacity };
   setStart(o.entry, `Beach by ${o.name}`);
   flash(`Entry moved to the beach by ${o.name}.`);
 }
@@ -775,43 +769,83 @@ function applyFocus(pois) {
   route.focusKey = key;
 }
 
-// ---------- Parking ----------
-async function loadParking(site) {
-  const el = $("#parking");
-  parkingLayer.clearLayers();
-  el.innerHTML = `<p class="muted">Finding parking near ${esc(site.name)}…</p>`;
-  $("#streetview").innerHTML = "";
-  try {
-    const lots = await findParking(site.lat, site.lon);
-    if (state.site !== site) return;
-    lots.forEach((p, i) => L.marker([p.lat, p.lon], {
-      icon: L.divIcon({ className: "pk", html: "P", iconSize: [22, 22] })
-    }).bindTooltip(`${p.name} · ${Math.round(p.distanceFt / 3)} yd to entry`).on("click", () => showStreetView(p)).addTo(parkingLayer));
-    el.innerHTML = (lots.length ? `<ul class="parking-list">` + lots.map((p, i) => `
-      <li><div><strong>${esc(p.name)}</strong><br>
-        <span class="muted small">${Math.round(p.distanceFt / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
-        <div class="actions">
-          <a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions</a>
-          <button class="btn small ghost" data-sv="${i}">Street View</button>
-        </div></li>`).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile.</p>`) +
-      `<p class="small"><a target="_blank" rel="noopener" href="${directionsUrl(site.lat, site.lon)}">Directions to the beach entry</a> · <a target="_blank" rel="noopener" href="${streetViewUrl(site.lat, site.lon)}">Street View at entry</a></p>`;
-    el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
-    if (lots[0]) showStreetView(lots[0]);
-  } catch (err) {
-    if (state.site !== site) return;
-    $("#streetview").innerHTML = "";
-    el.innerHTML = `<p class="msg">Couldn't load parking: ${esc(err.message)}</p>
-      <p class="small"><a target="_blank" rel="noopener" href="${directionsUrl(site.lat, site.lon)}">Directions to the beach entry</a></p>`;
-  }
+// ---------- Parking (around the current entry point) ----------
+const parking = { key: "", lots: [], selected: null, extra: null, walk: null };
+
+function refreshParking() {
+  if (route.start !== "beach" || !route.points.length) { parkingLayer.clearLayers(); parking.walk?.remove(); return; }
+  const entry = route.points[0], key = pkey(entry);
+  if (key === parking.key) return drawWalk();
+  parking.key = key;
+  clearTimeout(refreshParking.t);
+  refreshParking.t = setTimeout(() => loadParking(entry, key), 400);
 }
 
-function showStreetView(p) {
-  const el = $("#streetview");
-  if (GOOGLE_MAPS_EMBED_KEY) {
-    el.innerHTML = `<iframe class="sv" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${streetViewEmbed(GOOGLE_MAPS_EMBED_KEY, p.lat, p.lon)}"></iframe>`;
-  } else {
-    el.innerHTML = `<a class="btn ghost" target="_blank" rel="noopener" href="${streetViewUrl(p.lat, p.lon)}">Open Street View of ${esc(p.name)} ↗</a>`;
+async function loadParking(entry, key) {
+  const el = $("#parking");
+  el.innerHTML = `<p class="muted">Finding parking near your entry…</p>`;
+  let lots;
+  try { lots = await findParking(entry[0], entry[1]); }
+  catch (err) {
+    if (parking.key !== key) return;
+    el.innerHTML = `<p class="msg">The OpenStreetMap parking service didn't answer. <button class="btn small ghost" data-retry>Try again</button></p>`;
+    el.querySelector("[data-retry]").onclick = () => { parking.key = ""; refreshParking(); };
+    return;
   }
+  if (parking.key !== key) return;
+  // Keep a lot chosen from Suggested entries even if it is just outside the search radius.
+  if (parking.extra && !lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) lots.unshift({ ...parking.extra, distanceFt: distanceFt(entry, [parking.extra.lat, parking.extra.lon]) });
+  parking.extra = null;
+  parking.lots = lots;
+  if (!lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) parking.selected = null;
+  renderParking();
+}
+
+function renderParking() {
+  const el = $("#parking"), entry = route.points[0], lots = parking.lots;
+  parkingLayer.clearLayers();
+  lots.forEach((p, i) => L.marker([p.lat, p.lon], {
+    icon: L.divIcon({ className: `pk${pkey([p.lat, p.lon]) === parking.selected ? " sel" : ""}`, html: "P", iconSize: [22, 22] })
+  }).bindTooltip(`${p.name} · ${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd to entry`).on("click", () => selectLot(i)).addTo(parkingLayer));
+  el.innerHTML = lots.length ? `<ul class="parking-list">` + lots.map((p, i) => {
+    const sel = pkey([p.lat, p.lon]) === parking.selected;
+    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong><br>
+      <span class="muted small">${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
+      <div class="actions">
+        ${sel ? `<a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions ↗</a>` : `<button class="btn small" data-sel="${i}">Select</button>`}
+        <button class="btn small ghost" data-sv="${i}">Street View</button>
+      </div></li>`;
+  }).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile of your entry. Drag the E marker closer to a road.</p>`;
+  el.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => selectLot(+b.dataset.sel));
+  el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
+  drawWalk();
+}
+
+function selectLot(i) {
+  const p = parking.lots[i];
+  parking.selected = pkey([p.lat, p.lon]);
+  renderParking();
+  state.map.fitBounds(L.latLngBounds([[p.lat, p.lon], ...route.points]).pad(0.15), { maxZoom: 17 });
+}
+
+// Dotted walking line from the chosen lot to the entry, labelled in yards.
+function drawWalk() {
+  parking.walk?.remove(); parking.walk = null;
+  const lot = parking.lots.find(l => pkey([l.lat, l.lon]) === parking.selected);
+  if (!lot || route.start !== "beach" || !route.points.length) return;
+  const a = [lot.lat, lot.lon], b = route.points[0];
+  parking.walk = L.polyline([a, b], { color: "#fff", weight: 3, dashArray: "1 8", lineCap: "round" }).addTo(state.map)
+    .bindTooltip(`${fmt(distanceFt(a, b) / 3)} yd walk`, { permanent: true, direction: "center", className: "walk-label" });
+}
+
+// Street View inside the app needs a free Google Maps Embed API key; without one it opens in a new tab.
+function showStreetView(p) {
+  if (!GOOGLE_MAPS_EMBED_KEY) { window.open(streetViewUrl(p.lat, p.lon), "_blank", "noopener"); return; }
+  const box = $("#sv-panel");
+  box.innerHTML = `<div class="sv-head"><strong>${esc(p.name)}</strong><button class="x" aria-label="Close Street View">×</button></div>
+    <iframe class="sv" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${streetViewEmbed(GOOGLE_MAPS_EMBED_KEY, p.lat, p.lon)}"></iframe>`;
+  box.querySelector(".x").onclick = () => show(box, false);
+  show(box, true);
 }
 
 // ---------- Suggestions ----------

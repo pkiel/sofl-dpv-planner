@@ -1,8 +1,7 @@
 // Suggest beach entries for a dive target: public parking from OpenStreetMap, the walk from the
 // lot to the nearest shoreline, and the scoot from that shoreline point to the first stop.
-import { overpass } from "./parking.js";
+import { overpass, localNear } from "./parking.js";
 import { distanceFt } from "./geo.js";
-import { SITES } from "./sites.js";
 
 const WALK_FT_MIN = 200;     // walking on sand with gear
 const WALK_PENALTY = 1.5;    // a minute of walking with tanks and a scooter feels like 1.5 minutes of scooting
@@ -36,19 +35,12 @@ function facesOcean(p, coast) {
   return true;
 }
 
-// Fallback when OpenStreetMap is unavailable: the planner's own list of known beach entries.
-export function knownEntries(target, { speedFtMin = 100 } = {}) {
-  return SITES.map(s => {
-    const scootFt = distanceFt([s.lat, s.lon], target);
-    return { p: [s.lat, s.lon], name: s.name, entry: [s.lat, s.lon], walkFt: 0, scootFt, walkMin: 0, scootMin: scootFt / speedFtMin, cost: scootFt / speedFtMin, known: true };
-  }).filter(o => o.scootFt < 3 * 5280).sort((a, b) => a.cost - b.cost).slice(0, 3);
-}
-
 export async function suggestEntries(target, { speedFtMin = 100, radiusM = 3000 } = {}) {
   const [lat, lon] = target;
+  const local = await localNear(lat, lon, radiusM);
+  const coast = local ? local.coast : [], lots = local ? local.lots.map(l => ({ p: [l.lat, l.lon], name: l.name, fee: l.fee, capacity: l.capacity })) : [];
   const q = `[out:json][timeout:25];(way(around:${radiusM},${lat},${lon})[natural=coastline];nwr(around:${radiusM},${lat},${lon})[amenity=parking];);out geom tags;`;
-  const j = await overpass(q);
-  const coast = [], lots = [];
+  const j = local ? { elements: [] } : await overpass(q);
   for (const e of j.elements) {
     const t = e.tags || {};
     if (t.natural === "coastline" && e.geometry) coast.push(e.geometry.map(g => [g.lat, g.lon]));

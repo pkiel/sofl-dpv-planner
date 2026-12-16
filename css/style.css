@@ -151,7 +151,7 @@ tr.sel td { background: var(--accent-soft); font-weight: 600; }
 .parking-list { list-style: none; padding: 0; margin: 0; }
 .parking-list li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--line-2); font-size: .85rem; }
 iframe.sv { width: 100%; height: 240px; border: 0; border-radius: 10px; margin-top: .6rem; }
-#streetview { margin-top: .6rem; }
+
 
 /* Mobile: map on top, panel below */
 @media (max-width: 860px) {
@@ -164,7 +164,7 @@ iframe.sv { width: 100%; height: 240px; border: 0; border-radius: 10px; margin-t
 }
 
 @media print {
-  .topbar, .banner, .panel-head, .map-tools, .map-search, #tab-conditions, #tab-planner, #tab-suggest, #tab-plans, .actions-row, .disclaimer, .leaflet-control-container, #streetview { display: none !important; }
+  .topbar, .banner, .panel-head, .map-tools, .map-search, #tab-conditions, #tab-planner, #tab-suggest, #tab-plans, .actions-row, .disclaimer, .leaflet-control-container, .sv-panel { display: none !important; }
   .workspace { display: block; height: auto; }
   .mapzone { height: 420px; }
   #tab-route { display: block !important; }
@@ -356,3 +356,12 @@ li.ret .leg-n { background: var(--muted); }
   body.sheet-open .sheet-cols { grid-template-columns: 1fr 1fr; }
   @page { margin: .5in; }
 }
+/* Getting there: selected lot, walking line label, in-app Street View */
+.parking-list li.sel { background: #f0fdfa; margin: 0 -.5rem; padding-left: .5rem; padding-right: .5rem; border-radius: 8px; }
+.pk.sel { background: #0e7490; transform: scale(1.15); }
+.walk-label { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 600 11px var(--font); box-shadow: none; }
+.walk-label::before { display: none; }
+.sv-panel { position: absolute; z-index: 1001; right: 14px; bottom: 60px; width: min(440px, calc(100% - 28px)); background: var(--surface); border-radius: 12px; box-shadow: 0 8px 28px rgba(15,23,42,.25); overflow: hidden; }
+.sv-head { display: flex; justify-content: space-between; align-items: center; padding: .45rem .5rem .45rem .8rem; font-size: .85rem; }
+.sv-head .x { width: 28px; height: 28px; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); }
+.sv-panel iframe.sv { height: 280px; margin: 0; border-radius: 0; display: block; }

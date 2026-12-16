@@ -3,11 +3,18 @@ import { distanceFt } from "./geo.js";
 
 // Public Overpass servers; try the next one if a server is busy.
 const OVERPASS = [
-  "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
+const opCache = new Map();
 export async function overpass(query) {
+  if (opCache.has(query)) return opCache.get(query);
+  const j = await overpassFetch(query);
+  opCache.set(query, j);
+  return j;
+}
+async function overpassFetch(query) {
   let lastErr;
   for (const url of OVERPASS) {
     try {
@@ -15,14 +22,41 @@ export async function overpass(query) {
       const t = setTimeout(() => ctl.abort(), 12000);
       const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), signal: ctl.signal });
       clearTimeout(t);
-      if (res.ok) return await res.json();
+      // A busy server can answer 200 with an XML error page, so only accept JSON.
+      if (res.ok) { try { return JSON.parse(await res.text()); } catch { lastErr = new Error("server busy"); continue; } }
       lastErr = new Error(`parking lookup returned ${res.status}`);
     } catch (e) { lastErr = e; }
   }
   throw new Error(`OpenStreetMap parking lookup failed (${lastErr?.message || "no response"})`);
 }
 
+// Parking lots and ocean shoreline for the SE Florida coast, saved from OpenStreetMap by
+// scripts/build_parking.py, so the planner doesn't depend on the busy public Overpass servers.
+let localData;
+export function loadLocalParking() {
+  localData ??= fetch("data/parking.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  return localData;
+}
+const inCoverage = (lat, lon) => lat > 25.4 && lat < 27.2 && lon > -80.2 && lon < -79.95;
+
+// Lots and coastline within radiusM of a point, from the saved data (null if not covered).
+export async function localNear(lat, lon, radiusM) {
+  const d = await loadLocalParking();
+  if (!d || !inCoverage(lat, lon)) return null;
+  const r = radiusM * 3.28084, p = [lat, lon];
+  const box = radiusM / 111000 * 1.3;
+  const lots = d.lots.filter(l => Math.abs(l[0] - lat) < box && Math.abs(l[1] - lon) < box && distanceFt(p, [l[0], l[1]]) <= r)
+    .map(([la, lo, name, fee, capacity]) => ({ lat: la, lon: lo, name, fee, capacity }));
+  // Match a shoreline by its bounding box, so long ways with sparse points aren't missed.
+  d.coastBoxes ??= d.coast.map(line => line.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [90, -90, 180, -180]));
+  const coast = d.coast.filter((line, i) => { const b = d.coastBoxes[i]; return b[0] < lat + box && b[1] > lat - box && b[2] < lon + box && b[3] > lon - box; });
+  return { lots, coast };
+}
+
 export async function findParking(lat, lon, radiusM = 900) {
+  const local = await localNear(lat, lon, radiusM);
+  if (local) return local.lots.map(p => ({ ...p, distanceFt: distanceFt([lat, lon], [p.lat, p.lon]) }))
+    .sort((a, b) => a.distanceFt - b.distanceFt).slice(0, 6);
   const q = `[out:json][timeout:20];nwr(around:${radiusM},${lat},${lon})[amenity=parking];out center tags 25;`;
   const j = await overpass(q);
   return j.elements
