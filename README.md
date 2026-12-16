@@ -55,6 +55,13 @@ Without a key, Street View opens in a new tab. To show it inside the page, creat
   ```
 - **Turn a code off:** `update invite_codes set max_uses = uses where code = 'reef-crew';`
 
+## Saving and sharing plans
+- **Save plan** stores the route, gear numbers, your diver profile and the forecast to your account. Opening one of your plans and saving again updates it; **Save as new** keeps the original.
+- **Share** (Saved tab) a plan with a buddy who has an account by their sign-in email. It shows up in their Saved tab under *Shared with me*. They can open it and save their own copy; they can't change yours.
+- **Share link** works for anyone, no account: `?share=<token>` shows a read-only plan sheet. Turn the link off from the same dialog.
+- **PDF**: every plan has a printable one-page sheet (route sketch, magnetic headings, gas and battery, gases, deco notes, blank notes lines). Use **Print or save as PDF**.
+- **My defaults** (Gear tab) saves your usual scooter speed, gear, cylinder, SAC, gases and gradient factors. They load every time you sign in.
+
 ## Free tier limits worth knowing
 - Supabase pauses free projects after about a week with no activity. Log in to the dashboard and click Restore if that happens. Normal use of the site keeps it awake.
 - Supabase's built-in email sender only allows a few emails per hour. That's fine for a small group. For more, add your own SMTP (for example a free Resend or Brevo account) under Authentication → Emails.

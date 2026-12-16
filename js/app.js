@@ -10,10 +10,13 @@ import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./pa
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
 import { suggestEntries, knownEntries } from "./entry.js";
 import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
+import { sheetHTML } from "./plansheet.js";
+import { wireProfile, setProfile, getProfile, DEFAULT_KEYS } from "./profile.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
 const inviteParam = new URLSearchParams(location.search).get("invite");
+const shareParam = new URLSearchParams(location.search).get("share");
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -22,7 +25,7 @@ const show = (el, on = true) => el.classList.toggle("hidden", !on);
 const fmt = (v, d = 0) => (v == null || !isFinite(v) ? "–" : Number(v).toFixed(d));
 const ftToYd = ft => ft / 3;
 
-const state = { site: SITES[0], data: {}, map: null, marker: null, appStarted: false, lastPlan: null };
+const state = { site: SITES[0], data: {}, map: null, marker: null, appStarted: false, lastPlan: null, openPlan: null, userName: "" };
 
 // ---------------- Auth views ----------------
 function authPane(name) {
@@ -66,6 +69,7 @@ async function showApp(user) {
   document.body.classList.remove("auth-mode");
   show(scene, false); show($("#app-view"), true); show($("#user-box"), true);
   $("#user-email").textContent = user.user_metadata?.display_name || user.email;
+  state.userName = user.demo ? "" : user.user_metadata?.display_name || user.user_metadata?.full_name || (user.email || "").split("@")[0];
   if (!state.appStarted) { state.appStarted = true; startApp(); }
 }
 
@@ -182,6 +186,10 @@ function startApp() {
   // Gas & battery planner
   const form = $("#plan-form");
   setPlanInputs(DEFAULT_PLAN);
+  wireProfile();
+  loadDefaults();
+  $("#btn-save-defaults").onclick = saveDefaults;
+  $("#btn-save-new").onclick = () => saveCurrentPlan(true);
   form.oninput = () => { renderPlan(); renderRoute(); };
   $("#btn-use-current").onclick = () => {
     const m = hourAt("marine");
@@ -189,8 +197,8 @@ function startApp() {
     form.currentKn.value = m.currentKn.toFixed(1);
     renderPlan();
   };
-  $("#btn-save-plan").onclick = saveCurrentPlan;
-  $("#btn-print").onclick = () => window.print();
+  $("#btn-save-plan").onclick = () => saveCurrentPlan();
+  $("#btn-print").onclick = () => showSheet({ ...currentPlanRecord(), owner_name: state.userName });
 
   // Suggestions
   $("#interest-boxes").innerHTML = Object.entries(INTERESTS)
@@ -960,25 +968,45 @@ function renderPlan() {
 }
 
 // ---------------- Saved plans ----------------
-async function saveCurrentPlan() {
-  const msg = $("#save-msg");
+// Everything about the plan on screen, in the shape it is saved in.
+function currentPlanRecord() {
   const name = $("#plan-name").value.trim() || `${state.site.name} ${$("#dive-date").value}`;
   const { inputs, results } = state.lastPlan;
   const w = hourAt("weather"), m = hourAt("marine");
   const r = route.legsInfo;
+  const stops = route.points.map(p => ({ name: wpName(p) || null, depth: route.details[pkey(p)]?.depth ?? null }));
+  return {
+    name,
+    site: { id: state.site.id, name: state.site.name, lat: state.site.lat, lon: state.site.lon },
+    dive_date: $("#dive-date").value,
+    dive_time: $("#dive-time").value,
+    inputs: {
+      ...inputs,
+      route: { points: route.points, names: route.names, start: route.start, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100, stops },
+      diver: getProfile()
+    },
+    results: r && route.points.length > 1
+      ? { distanceFt: r.totalFt, turnMin: r.turnAt?.stillMin, scooterMin: r.totalStillMin, waypoints: route.points.length - 1 }
+      : { distanceFt: results.distanceFt, turnMin: results.turnMin, scooterMin: results.scooterMin, endPsi: results.endPsi, limitedBy: results.limitedBy },
+    conditions: { windKn: w?.windKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn, waterF: m?.waterF, rating: state.rating }
+  };
+}
+
+function setOpenPlan(p) {
+  state.openPlan = p && !p.shared ? p : null;
+  $("#btn-save-plan").textContent = state.openPlan ? "Save changes" : "Save plan";
+  show($("#btn-save-new"), !!state.openPlan);
+}
+
+async function saveCurrentPlan(asNew = false) {
+  const msg = $("#save-msg");
+  const rec = currentPlanRecord();
+  const id = asNew ? null : state.openPlan?.id;
+  msg.className = "msg muted"; msg.textContent = "Saving…";
   try {
-    await store.savePlan({
-      name,
-      site: { id: state.site.id, name: state.site.name, lat: state.site.lat, lon: state.site.lon },
-      dive_date: $("#dive-date").value,
-      dive_time: $("#dive-time").value,
-      inputs: { ...inputs, route: { points: route.points, names: route.names, start: route.start, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100 } },
-      results: r && route.points.length > 1
-        ? { distanceFt: r.totalFt, turnMin: r.turnAt?.stillMin, scooterMin: r.totalStillMin, waypoints: route.points.length - 1 }
-        : { distanceFt: results.distanceFt, turnMin: results.turnMin, scooterMin: results.scooterMin, endPsi: results.endPsi, limitedBy: results.limitedBy },
-      conditions: { windKn: w?.windKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn, waterF: m?.waterF, rating: state.rating }
-    });
-    msg.className = "msg ok"; msg.textContent = "Saved.";
+    const savedId = await store.savePlan(rec, id);
+    setOpenPlan({ ...rec, id: savedId });
+    msg.className = "msg ok"; msg.textContent = id ? "Changes saved." : "Saved to your plans.";
   } catch (err) { msg.className = "msg"; msg.textContent = err.message; }
 }
 
@@ -987,21 +1015,183 @@ async function refreshPlans() {
   try {
     const plans = await store.listPlans();
     if (!plans.length) { el.innerHTML = `<p class="muted">No saved plans yet. Draw a route and save it from the Route tab.</p>`; return; }
-    el.innerHTML = plans.map(p => `
+    const mine = plans.filter(p => !p.shared), shared = plans.filter(p => p.shared);
+    const item = p => `
       <div class="plan-item">
-        <div><strong>${esc(p.name)}</strong><br>
+        <div><strong>${esc(p.name)}</strong>${p.shared ? ` <span class="tag">from ${esc(p.owner_name)}</span>` : p.share_token ? ` <span class="tag">link on</span>` : ""}<br>
           <span class="small muted">${esc(p.site?.name)} · ${esc(p.dive_date)} ${esc(p.dive_time)} · ${fmt(p.results?.distanceFt / 3)} yd, ${fmt(p.results?.scooterMin)} min scooting</span></div>
         <div class="actions">
           <button class="btn small" data-load="${esc(p.id)}">Open</button>
-          <button class="btn small ghost" data-del="${esc(p.id)}">Delete</button>
+          <button class="btn small ghost" data-pdf="${esc(p.id)}" title="Printable sheet, save as PDF">PDF</button>
+          ${p.shared
+            ? `<button class="btn small ghost" data-leave="${esc(p.id)}" title="Remove from your list">Remove</button>`
+            : `<button class="btn small ghost" data-share="${esc(p.id)}">Share</button>
+               <button class="btn small ghost" data-del="${esc(p.id)}">Delete</button>`}
         </div>
-      </div>`).join("");
-    el.querySelectorAll("[data-load]").forEach(b => b.onclick = () => openPlan(plans.find(p => String(p.id) === b.dataset.load)));
+      </div>`;
+    el.innerHTML = `<div class="section-title">My plans</div>`
+      + (mine.length ? mine.map(item).join("") : `<p class="muted small">None yet.</p>`)
+      + (shared.length ? `<div class="section-title" style="margin-top:1.2rem">Shared with me</div>` + shared.map(item).join("") : "");
+    const find = id => plans.find(p => String(p.id) === id);
+    el.querySelectorAll("[data-load]").forEach(b => b.onclick = () => openPlan(find(b.dataset.load)));
+    el.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => { const p = find(b.dataset.pdf); showSheet({ owner_name: state.userName, ...p }); });
+    el.querySelectorAll("[data-share]").forEach(b => b.onclick = () => openShare(find(b.dataset.share)));
     el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-      if (!confirm("Delete this plan?")) return;
-      await store.deletePlan(b.dataset.del); refreshPlans();
+      if (!confirm("Delete this plan? Buddies you shared it with lose it too.")) return;
+      try { await store.deletePlan(b.dataset.del); } catch (err) { alert(err.message); }
+      if (state.openPlan?.id === b.dataset.del) setOpenPlan(null);
+      refreshPlans();
+    });
+    el.querySelectorAll("[data-leave]").forEach(b => b.onclick = async () => {
+      if (!confirm("Remove this shared plan from your list?")) return;
+      try { await store.leaveSharedPlan(b.dataset.leave); } catch (err) { alert(err.message); }
+      refreshPlans();
     });
   } catch (err) { el.innerHTML = `<p class="msg">${esc(err.message)}</p>`; }
+}
+
+// ---------------- Sharing ----------------
+const shareUrl = token => `${location.origin}${location.pathname}?share=${token}`;
+
+async function openShare(p) {
+  const dlg = $("#share-dialog");
+  $("#share-name").textContent = p.name;
+  $("#share-msg").textContent = "";
+  $("#share-form").reset();
+  $("#share-pdf").onclick = () => { dlg.close(); showSheet({ owner_name: state.userName, ...p }); };
+  if (store.demoMode) {
+    $("#share-msg").textContent = "Sharing needs accounts, which are off in demo mode. You can still save a PDF.";
+    $("#share-form").classList.add("hidden"); $("#share-link").innerHTML = "";
+    return dlg.showModal();
+  }
+  $("#share-form").classList.remove("hidden");
+
+  const renderBuddies = async () => {
+    const ul = $("#share-buddies");
+    try {
+      const list = await store.planBuddies(p.id);
+      ul.innerHTML = list.map(b => `<li><span><strong>${esc(b.name)}</strong> <span class="muted small">${esc(b.email)}</span></span>
+        <button class="btn small ghost" data-unshare="${esc(b.user_id)}">Stop sharing</button></li>`).join("");
+      ul.querySelectorAll("[data-unshare]").forEach(btn => btn.onclick = async () => {
+        await store.unshareWithBuddy(p.id, btn.dataset.unshare); renderBuddies();
+      });
+    } catch (err) { ul.innerHTML = `<li class="msg">${esc(err.message)}</li>`; }
+  };
+  const renderLink = () => {
+    const box = $("#share-link");
+    if (p.share_token) {
+      box.innerHTML = `<input readonly value="${esc(shareUrl(p.share_token))}"><button class="btn small" id="link-copy">Copy</button><button class="btn small ghost" id="link-off">Turn off</button>`;
+      box.querySelector("input").onclick = e => e.target.select();
+      $("#link-copy").onclick = async () => { await navigator.clipboard?.writeText(shareUrl(p.share_token)); $("#link-copy").textContent = "Copied"; };
+      $("#link-off").onclick = async () => { p.share_token = await store.setShareLink(p.id, false); renderLink(); refreshPlans(); };
+    } else {
+      box.innerHTML = `<button class="btn small ghost" id="link-on">Create link</button>`;
+      $("#link-on").onclick = async () => {
+        try { p.share_token = await store.setShareLink(p.id, true); renderLink(); refreshPlans(); }
+        catch (err) { $("#share-msg").textContent = err.message; }
+      };
+    }
+  };
+
+  $("#share-form").onsubmit = async e => {
+    e.preventDefault();
+    const email = e.target.email.value, msg = $("#share-msg");
+    try {
+      const res = await store.shareWithBuddy(p.id, email);
+      const text = {
+        shared: [true, `Shared. It's in their Saved tab under "Shared with me".`],
+        self: [false, "That's your own email."],
+        no_account: [false, "No member has that email. Invite them first, or send them a link below."],
+        not_yours: [false, "You can only share your own plans."]
+      }[res] || [false, String(res)];
+      msg.className = text[0] ? "msg ok" : "msg"; msg.textContent = text[1];
+      if (res === "shared") { e.target.reset(); renderBuddies(); }
+    } catch (err) { msg.className = "msg"; msg.textContent = err.message; }
+  };
+  renderBuddies(); renderLink();
+  dlg.showModal();
+}
+
+// ---------------- Plan sheet (print / PDF) ----------------
+function showSheet(plan, { shareView = false } = {}) {
+  const url = plan.share_token ? shareUrl(plan.share_token) : "";
+  $("#sheet-body").innerHTML = sheetHTML(plan, { url });
+  show($("#sheet-close"), !shareView);
+  show($("#sheet-open-app"), shareView);
+  show($("#sheet-view"), true);
+  document.body.classList.add("sheet-open");
+  document.title = `${plan.name} · DPV plan`;
+}
+function hideSheet() {
+  show($("#sheet-view"), false);
+  document.body.classList.remove("sheet-open");
+  document.title = "SoFlo DPV Dive Planner";
+}
+function wireSheet() {
+  $("#sheet-close").onclick = hideSheet;
+  $("#sheet-print").onclick = () => window.print();
+}
+
+async function showSharedLink(token) {
+  show($("#auth-view"), false);
+  try {
+    const plan = await store.getSharedPlan(token);
+    if (!plan) {
+      $("#sheet-body").innerHTML = `<article class="sheet"><h1>This plan isn't shared anymore</h1><p class="muted">Ask the diver for a new link.</p></article>`;
+      show($("#sheet-view"), true); show($("#sheet-close"), false); show($("#sheet-print"), false); show($("#sheet-open-app"), true);
+      document.body.classList.add("sheet-open");
+      return;
+    }
+    showSheet(plan, { shareView: true });
+    // Signed-in members can keep their own copy.
+    const user = store.demoMode ? null : await store.currentUser();
+    if (user && await store.isMember().catch(() => false)) {
+      const btn = $("#sheet-copy");
+      show(btn, true);
+      btn.onclick = async () => {
+        const { id, owner_name, created_at, updated_at, ...rest } = plan;
+        try { await store.savePlan(rest); btn.textContent = "Saved to your plans"; btn.disabled = true; }
+        catch (err) { alert(err.message); }
+      };
+    }
+  } catch (err) {
+    $("#sheet-body").innerHTML = `<article class="sheet"><h1>Couldn't load this plan</h1><p class="msg">${esc(err.message)}</p></article>`;
+    show($("#sheet-view"), true); show($("#sheet-print"), false);
+  }
+}
+
+// ---------------- My defaults ----------------
+function ensureGasOption(o2) {
+  const sel = $("#plan-form").o2Pct;
+  if (o2 && ![...sel.options].some(o => +o.value === +o2)) sel.add(new Option(+o2 === 21 ? "Air" : `EAN${o2}`, o2));
+}
+async function loadDefaults() {
+  try {
+    const s = await store.loadSettings();
+    if (!s) return;
+    if (s.plan) {
+      ensureGasOption(s.plan.o2Pct);
+      const picked = Object.fromEntries(DEFAULT_KEYS.filter(k => s.plan[k] != null).map(k => [k, s.plan[k]]));
+      setPlanInputs({ ...getPlanInputs(), ...picked });
+    }
+    if (s.routeSpeed) $("#route-speed").value = s.routeSpeed;
+    if (s.profile) setProfile(s.profile);
+    renderPlan(); renderRoute();
+  } catch (err) {
+    const m = $("#defaults-msg"); m.className = "msg"; m.textContent = err.message;
+  }
+}
+async function saveDefaults() {
+  const m = $("#defaults-msg");
+  const inputs = getPlanInputs();
+  const settings = {
+    plan: Object.fromEntries(DEFAULT_KEYS.map(k => [k, inputs[k]])),
+    routeSpeed: parseFloat($("#route-speed").value) || 100,
+    profile: getProfile()
+  };
+  m.className = "msg muted"; m.textContent = "Saving…";
+  try { await store.saveSettings(settings); m.className = "msg ok"; m.textContent = "Saved. These load every time you sign in."; }
+  catch (err) { m.className = "msg"; m.textContent = err.message; }
 }
 
 function openPlan(p) {
@@ -1011,6 +1201,8 @@ function openPlan(p) {
   $("#dive-date").value = p.dive_date >= today ? p.dive_date : today;
   $("#dive-time").value = p.dive_time || "09:00";
   $("#plan-name").value = p.name;
+  setOpenPlan(p);
+  if (p.shared) flash(`Opened ${p.owner_name}'s plan. Saving makes your own copy.`);
   const { route: rt, ...inputs } = p.inputs || {};
   setPlanInputs(inputs);
   selectSite(site);
@@ -1032,7 +1224,9 @@ function openPlan(p) {
 // ---------------- Boot ----------------
 async function boot() {
   wireAuth();
+  wireSheet();
   await store.initStore();
+  if (shareParam) return showSharedLink(shareParam);
   if (store.demoMode) {
     show($("#demo-banner"), true);
     show($("#btn-signout"), false);

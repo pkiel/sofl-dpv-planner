@@ -63,28 +63,109 @@ const LS_KEY = "dpv_plans_v1";
 const lsRead = () => JSON.parse(localStorage.getItem(LS_KEY) || "[]");
 const lsWrite = v => localStorage.setItem(LS_KEY, JSON.stringify(v));
 
+// Your plans plus plans buddies shared with you. Shared ones carry shared: true and owner_name.
 export async function listPlans() {
-  if (demoMode) return lsRead().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (demoMode) return lsRead().sort((a, b) => (b.updated_at || b.created_at).localeCompare(a.updated_at || a.created_at));
+  const me = (await currentUser())?.id;
   const { data, error } = await sb.from("dive_plans").select("*").order("created_at", { ascending: false });
-  if (error) throw error;
+  if (error) throw new Error(friendlyDb(error));
+  const shared = data.filter(p => p.user_id !== me);
+  if (shared.length) {
+    const { data: names } = await sb.rpc("plan_owner_names", { pids: shared.map(p => p.id) });
+    const byId = Object.fromEntries((names || []).map(n => [n.plan_id, n.name]));
+    for (const p of shared) { p.shared = true; p.owner_name = byId[p.id] || "a buddy"; }
+  }
   return data;
 }
 
-export async function savePlan(plan) {
+// Inserts a new plan, or updates it when id is given. Returns the saved plan's id.
+export async function savePlan(plan, id = null) {
+  const now = new Date().toISOString();
   if (demoMode) {
     const all = lsRead();
-    all.push({ ...plan, id: crypto.randomUUID(), created_at: new Date().toISOString() });
-    lsWrite(all);
-    return;
+    const i = id ? all.findIndex(p => p.id === id) : -1;
+    if (i >= 0) { all[i] = { ...all[i], ...plan, updated_at: now }; lsWrite(all); return id; }
+    const row = { ...plan, id: crypto.randomUUID(), created_at: now, updated_at: now };
+    all.push(row); lsWrite(all);
+    return row.id;
   }
-  const { error } = await sb.from("dive_plans").insert(plan);
-  if (error) throw error;
+  if (id) {
+    const { error } = await sb.from("dive_plans").update({ ...plan, updated_at: now }).eq("id", id);
+    if (error) throw new Error(friendlyDb(error));
+    return id;
+  }
+  const { data, error } = await sb.from("dive_plans").insert(plan).select("id").single();
+  if (error) throw new Error(friendlyDb(error));
+  return data.id;
 }
 
 export async function deletePlan(id) {
   if (demoMode) { lsWrite(lsRead().filter(p => p.id !== id)); return; }
   const { error } = await sb.from("dive_plans").delete().eq("id", id);
-  if (error) throw error;
+  if (error) throw new Error(friendlyDb(error));
+}
+
+// Removes a plan someone shared with you from your list (their copy stays).
+export async function leaveSharedPlan(id) {
+  const me = (await currentUser())?.id;
+  const { error } = await sb.from("plan_shares").delete().eq("plan_id", id).eq("shared_with", me);
+  if (error) throw new Error(friendlyDb(error));
+}
+
+function friendlyDb(error) {
+  const m = error?.message || String(error);
+  if (/permission denied|does not exist|could not find the (function|table)/i.test(m))
+    return "The database needs the latest setup. Re-run supabase/schema.sql in the Supabase SQL Editor.";
+  return m;
+}
+
+// ---- Sharing ----
+export async function shareWithBuddy(planId, email) {
+  const { data, error } = await sb.rpc("share_plan", { pid: planId, buddy_email: email.trim() });
+  if (error) throw new Error(friendlyDb(error));
+  return data; // 'shared' | 'self' | 'no_account' | 'not_yours'
+}
+
+export async function planBuddies(planId) {
+  const { data, error } = await sb.rpc("plan_buddies", { pid: planId });
+  if (error) throw new Error(friendlyDb(error));
+  return data || [];
+}
+
+export async function unshareWithBuddy(planId, userId) {
+  const { error } = await sb.from("plan_shares").delete().eq("plan_id", planId).eq("shared_with", userId);
+  if (error) throw new Error(friendlyDb(error));
+}
+
+// Turns the public link on (returns its token) or off (returns null).
+export async function setShareLink(planId, on) {
+  const token = on ? crypto.randomUUID() : null;
+  const { error } = await sb.from("dive_plans").update({ share_token: token }).eq("id", planId);
+  if (error) throw new Error(friendlyDb(error));
+  return token;
+}
+
+export async function getSharedPlan(token) {
+  if (demoMode) return lsRead().find(p => p.id === token) || null;
+  const { data, error } = await sb.rpc("get_shared_plan", { token });
+  if (error) throw new Error(friendlyDb(error));
+  return data;
+}
+
+// ---- Your default settings (gear, scooter, gases, deco) ----
+const LS_SETTINGS = "dpv_settings_v1";
+export async function loadSettings() {
+  if (demoMode) return JSON.parse(localStorage.getItem(LS_SETTINGS) || "null");
+  const { data, error } = await sb.from("user_settings").select("settings").maybeSingle();
+  if (error) throw new Error(friendlyDb(error));
+  return data?.settings || null;
+}
+
+export async function saveSettings(settings) {
+  if (demoMode) { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); return; }
+  const me = (await currentUser())?.id;
+  const { error } = await sb.from("user_settings").upsert({ user_id: me, settings, updated_at: new Date().toISOString() });
+  if (error) throw new Error(friendlyDb(error));
 }
 
 // ---- Google sign-in and membership ----

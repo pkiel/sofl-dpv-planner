@@ -129,3 +129,117 @@ create policy "own plans: delete" on public.dive_plans for delete using (auth.ui
 insert into public.invite_codes (code, label, max_uses)
 values ('reef-crew', 'First batch of friends', 25)
 on conflict (code) do nothing;
+
+-- 7) Table access for signed-in users.
+--    Supabase no longer grants new tables to the API automatically, which caused
+--    "permission denied for table dive_plans". Row Level Security above still decides which rows each person sees.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.dive_plans to authenticated;
+grant select on public.members to authenticated;
+
+alter table public.dive_plans add column if not exists updated_at  timestamptz not null default now();
+alter table public.dive_plans add column if not exists share_token uuid unique;
+
+-- 8) Sharing plans with buddies.
+--    a) With a buddy who has an account: the plan shows up in their Saved tab (read only; they can save a copy).
+--    b) With anyone: a private link (?share=...) that shows a printable plan sheet without signing in.
+create table if not exists public.plan_shares (
+  plan_id     uuid not null references public.dive_plans(id) on delete cascade,
+  shared_with uuid not null references auth.users(id) on delete cascade,
+  shared_by   uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (plan_id, shared_with)
+);
+alter table public.plan_shares enable row level security;
+grant select, delete on public.plan_shares to authenticated;
+
+-- Helpers run with owner rights so the two tables' policies don't call each other in a loop.
+create or replace function public.owns_plan(pid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.dive_plans where id = pid and user_id = auth.uid());
+$$;
+create or replace function public.plan_shared_with_me(pid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.plan_shares where plan_id = pid and shared_with = auth.uid());
+$$;
+grant execute on function public.owns_plan(uuid) to authenticated;
+grant execute on function public.plan_shared_with_me(uuid) to authenticated;
+
+drop policy if exists "own plans: read" on public.dive_plans;
+create policy "own plans: read" on public.dive_plans for select
+  using (public.is_member() and (auth.uid() = user_id or public.plan_shared_with_me(id)));
+
+drop policy if exists "shares: read"   on public.plan_shares;
+drop policy if exists "shares: delete" on public.plan_shares;
+create policy "shares: read"   on public.plan_shares for select using (shared_with = auth.uid() or public.owns_plan(plan_id));
+create policy "shares: delete" on public.plan_shares for delete using (shared_with = auth.uid() or public.owns_plan(plan_id));
+
+create or replace function public.display_name_of(uid uuid)
+returns text language sql stable security definer set search_path = public, auth as $$
+  select coalesce(nullif(raw_user_meta_data->>'display_name', ''), nullif(raw_user_meta_data->>'full_name', ''), split_part(email, '@', 1))
+    from auth.users where id = uid;
+$$;
+revoke execute on function public.display_name_of(uuid) from public, anon, authenticated;
+
+-- Share one of your plans with a buddy by the email they sign in with.
+-- Returns 'shared', 'self', 'no_account' (no member with that email) or 'not_yours'.
+create or replace function public.share_plan(pid uuid, buddy_email text)
+returns text language plpgsql security definer set search_path = public, auth as $$
+declare buddy uuid;
+begin
+  if not public.is_member() or not public.owns_plan(pid) then return 'not_yours'; end if;
+  select u.id into buddy from auth.users u join public.members m on m.user_id = u.id
+   where lower(u.email) = lower(trim(buddy_email)) limit 1;
+  if buddy is null then return 'no_account'; end if;
+  if buddy = auth.uid() then return 'self'; end if;
+  insert into public.plan_shares (plan_id, shared_with, shared_by) values (pid, buddy, auth.uid()) on conflict do nothing;
+  return 'shared';
+end;
+$$;
+revoke execute on function public.share_plan(uuid, text) from public, anon;
+grant execute on function public.share_plan(uuid, text) to authenticated;
+
+-- Who a plan of yours is shared with.
+create or replace function public.plan_buddies(pid uuid)
+returns table (user_id uuid, name text, email text) language sql stable security definer set search_path = public, auth as $$
+  select s.shared_with, public.display_name_of(s.shared_with), u.email
+    from public.plan_shares s join auth.users u on u.id = s.shared_with
+   where s.plan_id = pid and public.owns_plan(pid);
+$$;
+revoke execute on function public.plan_buddies(uuid) from public, anon;
+grant execute on function public.plan_buddies(uuid) to authenticated;
+
+-- Names of the people who shared plans with you (for the Saved list).
+create or replace function public.plan_owner_names(pids uuid[])
+returns table (plan_id uuid, name text) language sql stable security definer set search_path = public, auth as $$
+  select p.id, public.display_name_of(p.user_id)
+    from public.dive_plans p
+   where p.id = any(pids) and (p.user_id = auth.uid() or public.plan_shared_with_me(p.id));
+$$;
+revoke execute on function public.plan_owner_names(uuid[]) from public, anon;
+grant execute on function public.plan_owner_names(uuid[]) to authenticated;
+
+-- Anyone with a share link can read that one plan, no account needed.
+create or replace function public.get_shared_plan(token uuid)
+returns jsonb language sql stable security definer set search_path = public, auth as $$
+  select jsonb_build_object(
+           'id', p.id, 'name', p.name, 'site', p.site, 'dive_date', p.dive_date, 'dive_time', p.dive_time,
+           'inputs', p.inputs, 'results', p.results, 'conditions', p.conditions,
+           'created_at', p.created_at, 'updated_at', p.updated_at, 'owner_name', public.display_name_of(p.user_id))
+    from public.dive_plans p
+   where token is not null and p.share_token = token;
+$$;
+grant execute on function public.get_shared_plan(uuid) to anon, authenticated;
+
+-- 9) Each diver's default settings: gear, scooter speed, gases, deco.
+create table if not exists public.user_settings (
+  user_id     uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  settings    jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+alter table public.user_settings enable row level security;
+grant select, insert, update, delete on public.user_settings to authenticated;
+drop policy if exists "own settings" on public.user_settings;
+create policy "own settings" on public.user_settings for all
+  using (auth.uid() = user_id and public.is_member())
+  with check (auth.uid() = user_id and public.is_member());
