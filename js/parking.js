@@ -1,5 +1,5 @@
 // Parking near a beach entry from OpenStreetMap (Overpass API), plus Google Maps links.
-import { distanceFt } from "./geo.js";
+import { distanceFt, facesOcean } from "./geo.js";
 
 // Public Overpass servers; try the next one if a server is busy.
 const OVERPASS = [
@@ -51,6 +51,20 @@ export async function localNear(lat, lon, radiusM) {
   d.coastBoxes ??= d.coast.map(line => line.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [90, -90, 180, -180]));
   const coast = d.coast.filter((line, i) => { const b = d.coastBoxes[i]; return b[0] < lat + box && b[1] > lat - box && b[2] < lon + box && b[3] > lon - box; });
   return { lots, coast };
+}
+
+// Can you park here? True if a road, parking lot or park is within about 100 ft, and never in the ocean.
+export async function canParkAt(lat, lon) {
+  const local = await localNear(lat, lon, 400);
+  if (local) {
+    if (local.coast.length && facesOcean([lat, lon], local.coast, 0)) return false;   // in the ocean
+    if (local.lots.some(l => distanceFt([lat, lon], [l.lat, l.lon]) <= 100)) return true;
+  }
+  const q = `[out:json][timeout:10];(way(around:30,${lat},${lon})[highway][highway!~"^(footway|path|cycleway|steps|bridleway|track)$"];` +
+    `nwr(around:30,${lat},${lon})[amenity=parking];nwr(around:30,${lat},${lon})[leisure=park];);out ids 1;` +
+    `is_in(${lat},${lon})->.a;area.a[leisure=park];out ids 1;`;
+  try { return (await overpass(q)).elements.length > 0; }
+  catch { return !!local; } // service down: allow it anywhere on land we know about
 }
 
 export async function findParking(lat, lon, radiusM = 900) {

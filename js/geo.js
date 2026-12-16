@@ -20,3 +20,16 @@ export function distToSegmentFt(p, a, b) {
   const C = [A[0] + t * dx, A[1] + t * dy];
   return Math.hypot(P[0] - C[0], P[1] - C[1]) * 364000; // degrees latitude to feet
 }
+
+// True if a line due east from p (shifted east by offsetDeg) crosses no shoreline, i.e. p is on
+// the Atlantic side of the beach rather than inland, on the Intracoastal or in a lagoon.
+export function facesOcean(p, coast, offsetDeg = 0.0004) {
+  const lat = p[0], x0 = p[1] + offsetDeg;
+  for (const line of coast) for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], b = line[i + 1];
+    if ((a[0] > lat) === (b[0] > lat)) continue;
+    const x = a[1] + (lat - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
+    if (x > x0) return false;
+  }
+  return true;
+}

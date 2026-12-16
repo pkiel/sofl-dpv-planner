@@ -1,7 +1,7 @@
 // Suggest beach entries for a dive target: public parking from OpenStreetMap, the walk from the
 // lot to the nearest shoreline, and the scoot from that shoreline point to the first stop.
 import { overpass, localNear } from "./parking.js";
-import { distanceFt } from "./geo.js";
+import { distanceFt, facesOcean } from "./geo.js";
 
 const WALK_FT_MIN = 200;     // walking on sand with gear
 const WALK_PENALTY = 1.5;    // a minute of walking with tanks and a scooter feels like 1.5 minutes of scooting
@@ -22,18 +22,6 @@ function nearestOnLine(p, line) {
   return best;
 }
 
-// True if a line due east from p crosses no other shoreline, i.e. p is on the Atlantic side
-// rather than the Intracoastal or a lagoon.
-function facesOcean(p, coast) {
-  const lat = p[0], x0 = p[1] + 0.0004;
-  for (const line of coast) for (let i = 0; i < line.length - 1; i++) {
-    const [a, b] = [line[i], line[i + 1]];
-    if ((a[0] > lat) === (b[0] > lat)) continue;
-    const x = a[1] + (lat - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
-    if (x > x0) return false;
-  }
-  return true;
-}
 
 export async function suggestEntries(target, { speedFtMin = 100, radiusM = 3000 } = {}) {
   const [lat, lon] = target;
