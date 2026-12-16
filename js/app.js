@@ -3,7 +3,7 @@ import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, ra
 import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
-import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
+import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
 import { buildLegs, compassWord, DEFAULT_VARIATION_W } from "./route.js";
 import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
@@ -122,7 +122,7 @@ function localDateStr(d = new Date()) {
 }
 
 const route = { points: [], markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
-let reefsLayer, wreckLayer, parkingLayer, monitorLayer, acroLayer;
+let reefsLayer, wreckLayer, parkingLayer, monitorLayer, acroLayer, interventionLayer;
 
 function startApp() {
   const sel = $("#site-select");
@@ -144,12 +144,14 @@ function startApp() {
   parkingLayer = L.layerGroup().addTo(state.map);
   monitorLayer = L.layerGroup();
   acroLayer = L.layerGroup().addTo(state.map);
+  interventionLayer = L.layerGroup();
   L.control.layers(bases, {
     "Reef habitat (FWC Unified Reef Map)": reefsLayer,
     "Bathymetry (NOAA NCEI)": bathy,
     "Wrecks & artificial reefs (FWC)": wreckLayer,
     "Staghorn & elkhorn coral sightings": acroLayer,
     "Coral monitoring sites (SECREMP)": monitorLayer,
+    "Coral disease treatment sites": interventionLayer,
     "Parking (OpenStreetMap)": parkingLayer
   }, { collapsed: window.innerWidth < 900 }).addTo(state.map);
   L.control.scale({ imperial: true, metric: false }).addTo(state.map);
@@ -278,6 +280,18 @@ async function loadCoral() {
     }
     renderRoute();
   } catch (err) { console.warn("Coral data failed", err); }
+  try {
+    state.intervention = await loadInterventionSites();
+    interventionLayer.clearLayers();
+    for (const t of state.intervention) {
+      L.circleMarker([t.lat, t.lon], { radius: 5, weight: 1.5, color: "#fff", fillColor: "#0891b2", fillOpacity: .95 })
+        .bindPopup(`<strong>${esc(t.site)}</strong><br>Coral disease treatment site, ${esc(t.source)}<br>
+          ${t.treatments} treatment${t.treatments > 1 ? "s" : ""}, ${esc(t.years)}<br>
+          <span class="muted">${t.species.slice(0, 4).map(commonCoralName).map(esc).join("<br>")}</span>`)
+        .addTo(interventionLayer);
+    }
+    renderRoute();
+  } catch (err) { console.warn("Intervention data failed", err); }
 }
 
 // ---------- Route ----------
@@ -358,6 +372,7 @@ function renderRoute() {
   const minOff = pt => Math.min(...r.legs.map(leg => distToSegmentFt([pt.lat, pt.lon], leg.from, leg.to)));
   const acroNear = (state.coral?.acropora || []).filter(a => minOff(a) <= 300);
   const monNear = (state.coral?.monitoring || []).filter(m => minOff(m) <= 500);
+  const treatNear = (state.intervention || []).filter(t => minOff(t) <= 300);
 
   // Compare to battery and gas from the planner tab.
   const p = getPlanInputs();
@@ -400,9 +415,10 @@ function renderRoute() {
   thingsEl.innerHTML = `<h2>Things to see</h2><ul class="things">` +
     (near.length ? near.slice(0, 8).map(x => `<li><strong>${esc(x.reef.name)}</strong>: ${esc(x.reef.material || x.reef.type)}, ${fmt(x.reef.depthFt)} ft, ${fmt(x.off)} ft off your route</li>`).join("") : "") +
     (acroNear.length ? `<li><strong>${acroNear.length} staghorn/elkhorn coral sighting${acroNear.length > 1 ? "s" : ""}</strong> recorded within 300 ft of your route. Look, don't touch; they're threatened species.</li>` : "") +
+    treatNear.slice(0, 4).map(t => `<li><strong>${esc(t.site)}</strong>: coral disease treatment site, ${t.treatments} treatment${t.treatments > 1 ? "s" : ""} for stony coral tissue loss disease (${esc(t.years)}) on colonies such as ${esc(t.species.slice(0, 2).map(sp => commonCoralName(sp).split(" (")[0]).join(" and "))}. Look for the numbered tags.</li>`).join("") +
     monNear.map(m => `<li><strong>${esc(m.name)}</strong>: long-term coral monitoring site. Avoid the pins and transect markers.</li>`).join("") +
     (habs.length ? `<li>Bottom types you'll cross: ${habs.map(esc).join(", ")}</li>` : "") +
-    (!near.length && !habs.length && !acroNear.length && !monNear.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
+    (!near.length && !habs.length && !acroNear.length && !monNear.length && !treatNear.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
     `</ul><p class="muted small">Headings are magnetic (about ${DEFAULT_VARIATION_W}° W variation). Times assume a constant ${opts.speedFtMin} ft/min. Right-click (long-press) a waypoint to delete it.</p>`;
 }
 

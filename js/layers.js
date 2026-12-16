@@ -171,3 +171,45 @@ export async function loadCoralData() {
   try { localStorage.setItem(CORAL_CACHE, JSON.stringify({ at: Date.now(), data })); } catch {}
   return data;
 }
+
+// ---------- Coral disease intervention sites (Florida's SCTLD response, public ArcGIS layer) ----------
+SERVICES.intervention = "https://services2.arcgis.com/z6TmTIyYXEYhuNM0/arcgis/rest/services/Intervention_Data/FeatureServer/0";
+const INT_CACHE = "dpv_intervention_v1";
+const SPECIES_COMMON = {
+  "Montastraea cavernosa": "great star coral", "Orbicella faveolata": "mountainous star coral", "Orbicella annularis": "boulder star coral",
+  "Orbicella franksi": "boulder star coral", "Colpophyllia natans": "boulder brain coral", "Pseudodiploria strigosa": "symmetrical brain coral",
+  "Pseudodiploria clivosa": "knobby brain coral", "Diploria labyrinthiformis": "grooved brain coral", "Dendrogyra cylindrus": "pillar coral",
+  "Meandrina meandrites": "maze coral", "Siderastrea siderea": "massive starlet coral", "Dichocoenia stokesii": "elliptical star coral",
+  "Eusmilia fastigiata": "smooth flower coral", "Stephanocoenia intersepta": "blushing star coral", "Porites astreoides": "mustard hill coral",
+  "Solenastrea bournoni": "smooth star coral", "Agaricia agaricites": "lettuce coral", "Mycetophyllia aliciae": "knobby cactus coral"
+};
+export const commonCoralName = s => SPECIES_COMMON[s] ? `${SPECIES_COMMON[s]} (${s})` : s;
+
+export async function loadInterventionSites() {
+  try {
+    const c = JSON.parse(localStorage.getItem(INT_CACHE) || "null");
+    if (c && Date.now() - c.at < 7 * 864e5) return c.data;
+  } catch {}
+  const where = "Lat>25.4 AND Lat<27.3 AND Long>-80.3";
+  const stats = [
+    ["count", "ObjectId", "n"], ["avg", "Lat", "lat"], ["avg", "Long", "lon"], ["min", "Year", "y0"], ["max", "Year", "y1"]
+  ].map(([statisticType, onStatisticField, outStatisticFieldName]) => ({ statisticType, onStatisticField, outStatisticFieldName }));
+  const [sites, species] = await Promise.all([
+    getJSON(`${SERVICES.intervention}/query?` + new URLSearchParams({
+      where, groupByFieldsForStatistics: "SiteID,Data_Source_Name", outStatistics: JSON.stringify(stats), f: "json"
+    })),
+    getJSON(`${SERVICES.intervention}/query?` + new URLSearchParams({
+      where, groupByFieldsForStatistics: "SiteID,Species",
+      outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "ObjectId", outStatisticFieldName: "n" }]), f: "json"
+    }))
+  ]);
+  const bySite = {};
+  for (const { attributes: a } of species.features) (bySite[a.SiteID] ??= []).push([a.Species, a.n]);
+  const data = sites.features.map(({ attributes: a }) => ({
+    site: a.SiteID, source: a.Data_Source_Name, lat: a.lat, lon: a.lon, treatments: a.n,
+    years: a.y0 === a.y1 ? `${a.y0}` : `${a.y0}–${a.y1}`,
+    species: (bySite[a.SiteID] || []).sort((x, y) => y[1] - x[1]).map(x => x[0]).filter(Boolean)
+  })).filter(s => s.lat && s.lon);
+  try { localStorage.setItem(INT_CACHE, JSON.stringify({ at: Date.now(), data })); } catch {}
+  return data;
+}
