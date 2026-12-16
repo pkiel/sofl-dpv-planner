@@ -63,3 +63,6 @@ tr.sel td { background: #e6f3f7; font-weight: 600; }
 .plan-item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
 .plan-item .actions { display: flex; gap: .4rem; }
 .disclaimer { font-size: .8rem; color: var(--muted); text-align: center; padding: 1rem 0 2rem; }
+.btn.google { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; margin: .9rem 0; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

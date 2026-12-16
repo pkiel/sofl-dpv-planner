@@ -29,7 +29,17 @@ With `js/config.js` left empty the site runs in **demo mode**: no login, plans s
 1. At your domain registrar, add a **CNAME** record: name `dive`, value `pkiel.github.io`.
 2. Back in **Settings → Pages → Custom domain**, enter `dive.patrickmkiel.com`, save, and tick **Enforce HTTPS** once it's offered.
 
+### 4. Google sign-in (optional)
+Google users still need an invite code: after their first Google sign-in, the site asks for the code before they can use it.
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (any name, e.g. "Dive Planner").
+2. Open **APIs & Services → OAuth consent screen** (also called Google Auth Platform). Choose **External**, fill in the app name and your email, and add `patrickmkiel.com` as an authorized domain. Under **Audience**, click **Publish app** so anyone can sign in, not only test users. The basic email and profile scopes don't need Google review.
+3. Go to **Credentials → Create credentials → OAuth client ID**, type **Web application**.
+   - Authorized JavaScript origins: `https://dive.patrickmkiel.com`
+   - Authorized redirect URIs: `https://qzpuvwkfwxugrykwdpce.supabase.co/auth/v1/callback`
+4. Copy the **Client ID** and **Client secret** into Supabase **Authentication → Sign In / Providers → Google**, turn it on, and save. The client secret goes only into Supabase, never into the site code.
+
 ## Giving people access
+- **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
 - **Invite link:** share `https://dive.patrickmkiel.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
 - **Add someone yourself:** Supabase **Authentication → Users → Add user → Create new user**, tick *Auto Confirm User*, and send them the password. Or use **Invite user** and they'll get an email to set a password.
 - **More codes** (SQL Editor):

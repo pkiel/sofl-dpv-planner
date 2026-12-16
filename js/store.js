@@ -86,3 +86,23 @@ export async function deletePlan(id) {
   const { error } = await sb.from("dive_plans").delete().eq("id", id);
   if (error) throw error;
 }
+
+// ---- Google sign-in and membership ----
+export async function signInWithGoogle(inviteCode) {
+  const back = location.origin + location.pathname + (inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : "");
+  const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back } });
+  if (error) throw new Error(friendly(error));
+}
+
+export async function isMember() {
+  if (demoMode) return true;
+  const { data, error } = await sb.rpc("is_member");
+  if (error) throw error;
+  return data === true;
+}
+
+export async function redeemInvite(code) {
+  const { data, error } = await sb.rpc("redeem_invite", { c: code.trim() });
+  if (error) throw new Error(friendly(error));
+  if (!data) throw new Error("That invite code is invalid, expired or used up. Ask Patrick for a new link.");
+}

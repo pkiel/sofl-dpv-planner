@@ -18,7 +18,7 @@ const state = { site: SITES[0], data: {}, map: null, marker: null, appStarted: f
 
 // ---------------- Auth views ----------------
 function authPane(name) {
-  for (const p of ["signin", "signup", "forgot", "setpw"]) show($(`#auth-${p}`), p === name);
+  for (const p of ["signin", "signup", "forgot", "setpw", "redeem"]) show($(`#auth-${p}`), p === name);
   $("#auth-msg").textContent = "";
   $("#auth-msg").className = "msg";
 }
@@ -28,6 +28,18 @@ function showAuth(pane) {
   show($("#app-view"), false); show($("#user-box"), false); show($("#auth-view"), true);
   authPane(pane);
 }
+async function enterApp(user) {
+  try {
+    if (!(await store.isMember())) {
+      showAuth("redeem");
+      $("#redeem-email").textContent = user.email;
+      if (inviteParam) $("#form-redeem [name=invite]").value = inviteParam;
+      return;
+    }
+  } catch (err) { showAuth("signin"); return authMsg(err.message); }
+  showApp(user);
+}
+
 function showApp(user) {
   show($("#auth-view"), false); show($("#app-view"), true); show($("#user-box"), true);
   $("#user-email").textContent = user.user_metadata?.display_name || user.email;
@@ -61,6 +73,19 @@ function wireAuth() {
     try {
       await store.setPassword(f.get("password"));
       hashType = null;
+      history.replaceState(null, "", location.pathname);
+      enterApp(await store.currentUser());
+    } catch (err) { authMsg(err.message); }
+  };
+  $$("[data-google]").forEach(b => b.onclick = async () => {
+    const code = $("#form-signup [name=invite]").value.trim() || inviteParam || "";
+    try { await store.signInWithGoogle(code); } catch (err) { authMsg(err.message); }
+  });
+  $("#link-redeem-signout").onclick = async e => { e.preventDefault(); await store.signOut(); };
+  $("#form-redeem").onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try {
+      await store.redeemInvite(f.get("invite"));
       history.replaceState(null, "", location.pathname);
       showApp(await store.currentUser());
     } catch (err) { authMsg(err.message); }
@@ -318,7 +343,7 @@ async function boot() {
     if (event === "SIGNED_OUT") return showAuth("signin");
     if (user && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
       if (hashType === "invite" || hashType === "recovery") return showAuth("setpw");
-      showApp(user);
+      if (!state.appStarted) enterApp(user);
     }
   });
   const user = await store.currentUser();
