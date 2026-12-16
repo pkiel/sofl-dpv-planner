@@ -106,6 +106,7 @@
       </label>
       <label>Date <input type="date" id="dive-date"></label>
       <label>Entry time <input type="time" id="dive-time" value="09:00" step="900"></label>
+      <button id="btn-locate" class="btn ghost" type="button">📍 Use my location</button>
       <button id="btn-refresh" class="btn">Load conditions</button>
     </section>
 
@@ -114,6 +115,7 @@
         <button id="btn-draw" class="btn small">✏️ Draw route</button>
         <button id="btn-undo" class="btn small ghost">Undo</button>
         <button id="btn-clear" class="btn small ghost">Clear</button>
+        <button id="btn-optimize" class="btn small ghost" title="Re-order waypoints for the shortest scoot, using the forecast current">Best order</button>
         <label class="inline">Return
           <select id="return-mode">
             <option value="retrace">Retrace route</option>
@@ -124,8 +126,8 @@
         <label class="inline">Scoot speed <input type="number" id="route-speed" value="100" min="20" step="5"> ft/min</label>
         <span id="draw-hint" class="muted small"></span>
       </div>
-      <div id="map"></div>
-      <p class="muted small map-help">Tap anywhere on the map to see depth and reef type there. Turn on <strong>Draw route</strong> and tap to drop waypoints from your entry; drag them to adjust.</p>
+      <div class="map-wrap"><div id="map"></div><div id="flash" class="flash"></div></div>
+      <p class="muted small map-help">Tap anywhere on the map, or any wreck, coral or reef dot, to see what's there and <strong>➕ Add to route</strong>. The route re-orders itself for the shortest scoot and suggests detours. You can also <strong>Draw route</strong> by hand and drag waypoints to adjust.</p>
     </section>
 
     <nav class="tabs">

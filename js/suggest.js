@@ -66,7 +66,8 @@ export function suggestDives({ sites, reefs = [], coral = null, prefs, speedFtMi
   }
 
   for (const r of reefs) {
-    if (!r.depthFt || r.depthFt > maxDepth) continue;
+    if (r.depthFt > maxDepth) continue;
+    if (!r.depthFt && /^(Charted|Unidentified) wreck$/.test(r.name)) continue; // unnamed, unknown depth
     const tag = /vessel/i.test(r.type) ? "wreck" : "artificial";
     if (want.size && !want.has(tag) && !(tag === "artificial" && want.has("reef"))) continue;
     let best = null;
@@ -79,7 +80,7 @@ export function suggestDives({ sites, reefs = [], coral = null, prefs, speedFtMi
     if (roundTrip > maxScoot) continue;
     out.push({
       kind: "reef", site: best.s, target: r, title: r.name,
-      detail: `${r.material || r.type}, ${r.depthFt} ft${r.reliefFt ? `, ${r.reliefFt} ft relief` : ""}. About ${Math.round(best.d / 3)} yd from ${best.s.name}, ${Math.round(roundTrip)} min round trip at ${speedFtMin} ft/min.`,
+      detail: `${r.material || r.type}, ${r.depthFt ? r.depthFt + " ft" : "depth unknown"}${r.reliefFt ? `, ${r.reliefFt} ft relief` : ""}. About ${Math.round(best.d / 3)} yd from ${best.s.name}, ${Math.round(roundTrip)} min round trip at ${speedFtMin} ft/min.`,
       reasons: [INTERESTS[tag]],
       score: 3 + condScore(best.s.id) - roundTrip / maxScoot
     });

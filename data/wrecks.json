@@ -1,0 +1,2579 @@
+{
+"generated": "2026-12-16",
+"wrecks": [
+{
+"name": "Arakanapka",
+"lat": 25.592047,
+"lon": -80.094767,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 207 LOCATED AND TENTATIVELY IDENTIFIED AS THE ARAKANAPKA IN LAT 25-35-30N, LONG 80-05-42W AND SUNK IN 1876. (ENT 6/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.817042,
+"lon": -80.064764,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00094 HISTORY LNM46/76--31 FT CHRIS CRAFT REPORTED SUNK IN ABOUT 500 FT OF WATER AT APPROX. POS.25-49-00N, 80-03-54W. SURVEY REQUIREMENTS INFORMATION; EXCESSIVE DEPTH",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.647358,
+"lon": -80.162864,
+"depthFt": null,
+"yearSunk": null,
+"notes": "04482 HISTORY TP00428--VISIBLE WRECK IN LAT 25-38-49N, LONG 80-09-58W. H9926/80--OPR-H308-HSB-80; PSR ITEM 8; REMAINS OF FUEL BARGE VISUALLY VERIFIED BY HELICOPTER AND LAUNCH; ABOUT 120 FT LONG WITH 40 FT BEAM;",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.587803,
+"lon": -80.164758,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY CL894/79-- CES; VISIBLE WRECK LAYING EAST-WEST LOCATED IN LAT. \u00ec 25-35-14.70N, LONG. 80-09-54.6W. WRECKAGE IS STEEL RIBBING OF A \u00ec VESSEL WHICH WAS APPROX. 55 FEET LONG. WEST END BARES 3.2 FEET. \u00ec (ENT 5/18/93, SJV) H10473/93-- S-H901-AHP",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Athene",
+"lat": 25.583717,
+"lon": -80.083097,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 24 NO.836; TRAWLER, 82 GT,SUNK 5/31/43, BY MARINE CASUALTY; POSITION ACCURACY 1-3 MILES 61 5/31/43",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Half Moon",
+"lat": 25.727111,
+"lon": -80.134525,
+"depthFt": 2,
+"yearSunk": null,
+"notes": "04489 HISTORY CL624/35--NOS; REMAINS OF UNCHARTED SUBM WK LOCATED THROUGH AIR PHOTOS; WHAT IS BELIEVED TO BE THE BOW IS LOCATED IN LAT 25-43-37.45N, LONG 80-08-04.66W; VERIFIED BY FIELD INSPECTION 7/12/35; WK IN 3 FT OF WATER AND HIGHEST PORTION",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.530217,
+"lon": -80.2598,
+"depthFt": null,
+"yearSunk": null,
+"notes": "SURVEY REQUIREMENT COMMENTS INVESTIGATE CHARTED \"FOUL\" AREA. DESCRIBE AND DELINEATE AREA \u00ec COMPLETELY. HISTORY CL894/79-- CES; VISIBLE WRECK BARING 3.2 FEET LOCATED IN LAT. \u00ec 25-31-47.4N, LONG. 80-15-36.1W. 40-FOOT WOODEN WRECK. AREA \u00ec SURRO",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Mystic Isle",
+"lat": 25.710933,
+"lon": -80.080875,
+"depthFt": null,
+"yearSunk": "1986",
+"notes": "HISTORY LNM20/86 (5/20/86); 7TH CG DIST-- THE M/V MYSTIC ISLE HAS BEEN SUNK IN A CHARTED FISH HAVEN IN APPROX. POS. LAT 25-42-38N, LONG 80-04-52W (ENT 5/89 MJF) OPR-H328-OS-08-C; The wreck of the M/V MYSTIC ISLE was reported sunk in a charted",
+"source": "NOAA AWOIS"
+},
+{
+"name": "J.H. Lane",
+"lat": 27.116994,
+"lon": -80.116431,
+"depthFt": null,
+"yearSunk": null,
+"notes": "SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.654833,
+"lon": -80.164,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY TP00428--TWO VISIBLE WKS LOCATED IN LAT 25-39-15N, LONG 80-09-52W. H9926/80--OPR-H308-HSB-80; PSR ITEM 6A WK LOCATED THROUGH PHOTO TAKEN FROM A NOAA HELICOPTER; WK IS REMAINS (RIBS) OF WOODEN BARGE-LIKE VESSEL, 60 FT LONG 15",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Polar",
+"lat": 25.717042,
+"lon": -80.116433,
+"depthFt": null,
+"yearSunk": "1944",
+"notes": "DESCRIPTION 24 NO.837; CARGO, 242 GT; SUNK 9/21/44 BY MARINE CASUALTY; POS. ACCURACY 1-3 MILES 61 9/21/44",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Tresspasser",
+"lat": 25.507056,
+"lon": -80.258944,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM47/89-- ADD PARTIALLY SUBMERGED WRECK, 60 FOOT P/C \u00ec TRESSPASSER, IN APPROX. POS. LAT. 25-30-25.4N, LONG. 80-15-32.2W. \u00ec (ENT 5/18/93, SJV)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.133939,
+"lon": -80.265047,
+"depthFt": null,
+"yearSunk": null,
+"notes": "03271 HISTORY CL1219/79--USPS; UNCHARTED WRECK ALONG SHORE EXTENDING INTO WATER. ADDED VISIBLE WRECK. CL205/81--USPS; REPORTED VISIBLE WRECK WAS NOT VISIBLE. CHANGED SYMBOL TO",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Georges Valentine",
+"lat": 27.198658,
+"lon": -80.1631,
+"depthFt": 2,
+"yearSunk": null,
+"notes": "00157 DESCRIPTION 24 NO.1625; POSITION ACCURACY WITHIN 1 MILE; REPORTED THROUGH H.O. CHART RECORDS SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Alicia",
+"lat": 25.412056,
+"lon": -80.1281,
+"depthFt": 6,
+"yearSunk": null,
+"notes": "DESCRIPTION 207 LOCATED AND TENTATIVELY IDENTIFIED AS THE ALICIA IN LAT 25-24-42N, LONG 80-07-42W AND SUNK ON APRIL 22, 1905. (ENT 6/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 26.452017,
+"lon": -80.058375,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00130 DESCRIPTION 24 NO.675; POSITION ACCURACY WITHIN 1 MILE; REPORTED THROUGH CGS SURVEY SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.717667,
+"lon": -80.199389,
+"depthFt": 9,
+"yearSunk": null,
+"notes": "LNM19/81 (5/13/81); 7TH CG DIST.-- A 40-FT WOODEN HULL BOAT REP. SUNK IN APPROX. POS. LAT. 25-43-00N, LONG. 80-12-00W WITH ABOUT 3 FEET OF BOW VISIBLE. (ENT 5/89 MJF) ****UNKNOWN SOURCE-- UNKNOWN SOURCE REVISED THE VISIBLE WRECK TO SUBMERGED W",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Potrero Del Llano",
+"lat": 25.550383,
+"lon": -79.933092,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00085 DESCRIPTION 15 4000 GT; STEEL; TANKER; SUNK 05/12/42; CARGO 30000 BBL DIESEL OIL 24 NO.834; TANKER, 4000 GT; SUNK 5/14/42 BY SUBMARINE; POS. ACCURACY 1-3 MILES AT POS.25-33N, 79-56W.",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.646669,
+"lon": -80.178997,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY CL1943/77--NOS; CAS; HULL RIBS BARING 2 FT WERE FOUND IN LAT 25-38-47.2N, LONG 80-10-45.6W H9926/80--OPR-H308-HSB-80; PSR ITEM 12; REMAINS OF A DREDGING BARGE VI",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.783708,
+"lon": -80.049764,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00092 HISTORY LNM31/77--19.5 FT VESSEL SUNK IN 900 FT OF WATER AT APPROX. POS.25-47N, 80-03W. SURVEY REQUIREMENTS INFORMATION; EXCESSIVE DEPTH",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.685947,
+"lon": -80.180239,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM50/79--7TH CGD; BURNED HULK OF A 10-15 FT DERELICT HAS BEEN REPORTED SUNK IN 2 FT OF WATER IN PA LAT 25-41-11N, LONG 80-10-45W. H9926/80--OPR-H308-HSB-80; PSR ITEM 4A; EXTENSIVE SEARCH OF CHARTED POSITION RE",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.341153,
+"lon": -80.081153,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00162 HISTORY NM DATED 7/18/53 DESCRIPTION 24 NO.678; POSITION ACCURACY WITHIN 1 MILE; LEAST DEPTH 24 FT. (SOURCE UNK.) SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 26.766389,
+"lon": -80.045833,
+"depthFt": null,
+"yearSunk": null,
+"notes": "LNM35/92--CGD7(8/18/92); REPORTS THE WRECK OF A 50'P/C IN, POSITION APPROXIMATE, 26/45/59.00N, 080/02/45.00W (NAD83). (ENTERED 10/02 BY MBH) S00008/03 -- Area to the west of the feature was 200% side scan coverage. Area to the east was observed to",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.769667,
+"lon": -80.188,
+"depthFt": 11,
+"yearSunk": null,
+"notes": "F00640-- S-H902-NRT2-14; Small wreck found in MB data.",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.190047,
+"lon": -80.270603,
+"depthFt": null,
+"yearSunk": null,
+"notes": "03279 HISTORY ORIGINATING SOURCE UNKNOWN--SUNKEN WRECK PA CL369/78--USPS; REPORTED NO WRECK VISIBLE. CHANGED TO SUBM WRECK PA. SCALED IN LAT.27-11-23N, LONG.80-16-15W AT 1:40,000 (CHART 11428-A) (ENTERED, 1/84,",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.018664,
+"lon": -80.079761,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00150 HISTORY NM DATED 12/12/47 DESCRIPTION 24 NO.674; POSITION ACCURACY WITHIN 1 MILE SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.433722,
+"lon": -80.249772,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM28/84 (7/10/84); 7TH CG DIST--A 46FT TRIMARAN IS REP. SUNK IN 7 FEET OF WATER IN APPROX. POS. LAT 25-26-00N, LONG 80-15-00W. (ENT 5/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Ohioan",
+"lat": 26.517014,
+"lon": -79.983094,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 24 NO.840; CARGO, 6078 GT; SUNK 5/8/42 BY SUBMARINE; POSITION ACCURACY 1-3 MILES 61 DATED 5/8/42",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Lugana",
+"lat": 25.443719,
+"lon": -80.119767,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 207 LOCATED AND TENTATIVELY IDENTIFIED AS THE LUGANA IN LAT 25-26-36N, LONG 80-07-12W AND SUNK CIRCA 1940'S. (ENT 6/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.654436,
+"lon": -80.177578,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY CL71/68--SP-8-66; CIS; BARGE GROUNDED IN LAT 25-39-15N, LONG 80-10-40.8W. CL1278/78--CHART ADEQUACY SURVEY; ITEM 19; 100 FT BARGE IN ABOUT 6 FT OF WATER OBSERVED IN LAT 25-39-14.7N, LONG 80-10-40.2W; EQUIPMENT ON DECK PROJECTS WE",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.579967,
+"lon": -80.292578,
+"depthFt": 1,
+"yearSunk": null,
+"notes": "HISTORY TP-959/74-- OBJECT SEEN ON PHOTOGRAPH ABOVE WATER. CL894/79-- CES; WRECK FOUND COVERED 1.4 FEET IN SURROUNDING \u00ec DEPTHS OF 3-4 FEET. LOCATED IN LAT. 25-34-46.5N, LONG. \u00ec 80-17-34.1W. (ENT. 5/18/93, SJV)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 26.782556,
+"lon": -80.010806,
+"depthFt": 60,
+"yearSunk": null,
+"notes": "OPR-H324-OS-08-A--Uncharted 61ft (18.7m) submerged wreck located in charted 73 feet water depth approximately 800 feet east of charted Obstruction Fish Haven symbol. Chart a 61 ft Wreck at surveyed location 26\u00b046'57.2\" N, 080\u00b000'38.9\" W",
+"source": "NOAA AWOIS"
+},
+{
+"name": "F.V. Sylvia",
+"lat": 25.367056,
+"lon": -80.1331,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00081 DESCRIPTION 24 NO.832; TRAWLER, 93 GT; SUNK 11/12/43 BY MARINE CASUALTY; POSITION ACCURACY 1-3 MILES. 61 11/12/43",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.069775,
+"lon": -80.06115,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00153 DESCRIPTION 24 NO.516; POSITION ACCURACY WITHIN 1 MILE; LOCATED 4/19/43 BY SOUND CONTACT IN 10 FMS AS REPORTED BY GSF SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.097828,
+"lon": -80.294769,
+"depthFt": null,
+"yearSunk": null,
+"notes": "03268 HISTORY CL1219/79--USPS; REPORTED AND ADDED VISIBLE WRECK, APPEARED TO BE A BARGE. SCALED IN LAT.27-05-51N, LONG.80-17-42W AT 1:80,000 (CHART 11428-A) (ENTERED, 1/84, NJA).",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.667047,
+"lon": -80.233103,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM27/86 (7/8/86); 7TH CG DIST.--A 41-FT TRAWLER HAS BEEN REP BURNED AND SUNK IN APPROX. POS. LAT 25-40-00N, LONG 80-14-00W (ENT 5/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.646139,
+"lon": -80.174722,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY CL1943/77--NOS; CAS; VISIBLE WK LOCATED IN LAT 25-38-44.2N, LONG 80-10-30W; BROKEN UP WITH PARTS BARING 2.7 FT. H9926/80--OPR-H308-HSB-80; PSR ITEM 10A; VISUALLY VERIFIED; PARTIALLY AWASH IN",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Copenhagen",
+"lat": 26.247025,
+"lon": -80.078097,
+"depthFt": null,
+"yearSunk": null,
+"notes": "SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.560383,
+"lon": -80.094767,
+"depthFt": null,
+"yearSunk": null,
+"notes": "SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Geja",
+"lat": 25.703989,
+"lon": -80.010594,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00090 HISTORY LNM O/75--M/V, 122 FT L, SUNK AT APPROX. POS.25-42-13N, 80-00-39W IN MORE THAN 900 FT OF WATER SURVEY REQUIREMENTS INFORMATION; EXCESSIVE DEPTH",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Frank Baker",
+"lat": 26.150361,
+"lon": -79.866422,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00117 DESCRIPTION 24 NO.839; TRAWLER, 100 GT, SUNK 11/13/43 BY MARINE CASUALTY, POSITION ACCURACY 1-3 MILES 61 11/13/43",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Mimiva",
+"lat": 25.383722,
+"lon": -80.049764,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00082 DESCRIPTION 24 NO.833; CARGO, 355 GT; SUNK 2/24/44 BY MARINE CASUALTY; POSITION ACCURACY 1-3 MILES. SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.129772,
+"lon": -80.267825,
+"depthFt": null,
+"yearSunk": null,
+"notes": "03269 HISTORY CL205/81--USPS; REPORTED VISIBLE WRECK, APPEARED TO BE METAL BARGE. ADDED TO CHART. SCALED IN LAT.27-07-46N, LONG.80-16-05W AT 1:80,000 (CHART 11428-A) (ENTERED, 1/84, NJA)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "W D Anderson",
+"lat": 27.150328,
+"lon": -79.933092,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 24 NO.842; TANKER; 10227 GT; SUNK 2/22/42 BY SUBMARINE; POSITION ACCURACY 1-3 MILES 61 DATED 2/22/42 SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Gulfland",
+"lat": 27.0045,
+"lon": -80.085875,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY NM DATED 2/14/56 DESCRIPTION 24 NO.841; TANKER, 5277 GT; SUNK 10/21/43 BY MARINE CASUALTY; POSITION ACCURACY 1-3 MILES",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Adamelia",
+"lat": 25.675378,
+"lon": -80.1081,
+"depthFt": null,
+"yearSunk": "1960",
+"notes": "HISTORY NM44/60--THE 110-FT M/V ADAMELIA HAS BEEN REP SUNK IN 23 FEET OF WATER IN APPROX. POS. LAT 25-40-30N, LONG 80-06-30W. THE WRECK IS MARKED BY A QUICK FLASHING AMBER LT., 4 FEET ABOVE WATER, ON A BAMBOO POLE WHICH IS ANCHORED TO THE HU",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Untata",
+"lat": 25.583717,
+"lon": -80.033097,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 24 NO.835; CARGO; 8141 GT; SUNK 7/7/42 BY SUBMARINE; POSITION ACCURACY 1-3 MILES 61 DATED 7/7/42",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.590067,
+"lon": -80.162208,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY CL291/73-- USPS;SUBMERGED STEEL HULL OF BOAT IN ABOUT 4 FEET OF \u00ec WATER NEAR SOLDIER KEY. CHARTED IN APPROX. POS. LAT. 25-35-24N, \u00ec LONG. 80-09-45W AS A SUBMERGED WRECK, PA (REP 1973). CL894/79--CES; SUBMERGED WRECK COVERED 1.2 FEET LOCA",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.646925,
+"lon": -80.177508,
+"depthFt": 1,
+"yearSunk": null,
+"notes": "HISTORY CL1943/77--NOS; CAS; WK COVERED 1 FT FOUND IN 3.8 FT OF WATER IN LAT 25-38-47.5N, LONG 80-10-40W. H9926/80--OPR-H308-HSB-80; PSR ITEM 11; VISUALLY VERIFIED IN 5 FT OF WATER; 55",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Conmar",
+"lat": 26.000367,
+"lon": -79.999761,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00105 DESCRIPTION 24 NO.838; CARGO, 231 GT,SUNK 9/00/44 BY MARINE CASUALTY; POSITION ACCURACY WITHIN 1 MILE 61 9/44",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.764917,
+"lon": -80.150333,
+"depthFt": 40,
+"yearSunk": null,
+"notes": "F00640-- S-H902-NRT2-14; Small wreck found in MB data. Wreck is in channel but below the controlling depth. Final charting decision is dependent upon USACE and NOAA's Marine Chart Division.",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Cumberland",
+"lat": 26.205914,
+"lon": -80.084764,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM DATED 10/13/49 DESCRIPTION 24 NO. 676; POSITION ACCURACY WITHIN 1 MILE; LOCATED 1/31/44 (SOURCE UNK). SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Mandalay",
+"lat": 25.443719,
+"lon": -80.121433,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM10/66 (3/11/66); 7TH CG DIST--RECORDS UNAVAILABLE NM14/66--STRANDED WK, THE 80-FT SCHOONER MANDALAY, HAS BEEN REP. IN LAT 25-28-00N, LONG 80-07-00W (ENT 5/89 MJF) DESCRIPTION 207 THE 128FT STEEL SCHOONER MANDALAY RAN HARD AGROUND",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.525856,
+"lon": -80.299161,
+"depthFt": 10,
+"yearSunk": null,
+"notes": "HISTORY CL894/79-- CES; SUBMERGED WRECK LOCATED WITH DIVER LD IN 10.2 \u00ec FEET IN SURROUNDING DEPTHS (SCOUR) OF 12.0 FEET IN LAT. \u00ec 25-31-31.7N, LONG. 80-17-57.8W. LOCAL KNOWLEDGE FROM NEARBY \u00ec MARINA INDICATED WRECK IS THAT OF A 60-FOOT BARGE AND IS",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.342058,
+"lon": -80.164769,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00080 HISTORY NM DATED 3/21/49 DESCRIPTION 24 NO.677; BARGE; SUNK 3/4/49 BY MARINE CASUALTY; POSITION ACCURACY WITHIN 1 MILE; LOCATED 3/4/49 (SOURCE UNK.)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Crazy Jim",
+"lat": 26.017033,
+"lon": -80.033097,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00108 HISTORY LNM46/76--WOODEN HULL VESSEL, 39 FT L, SUNK IN 822 FT OF WATER AT APPROX. POS. 26-01N, 80-02W. SURVEY REQUIREMENTS INFORMATION; EXCESSIVE DEPTH",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 27.050331,
+"lon": -80.066428,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00152 DESCRIPTION 24 NO.507; POSITION ACCURACY WITHIN 1 MILE; LOCATED 4/19/43 AS REPORTED BY GSF. SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Erl King",
+"lat": 25.425389,
+"lon": -80.124767,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 207 LOCATED AND TENTATIVELY IDENTIFIED AS THE ERL KING IN LAT 25-25-30N, LONG 80-07-30W AND SUNK ON DEC. 15, 1891. (ENT 6/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Elizabeth",
+"lat": 25.810375,
+"lon": -80.085597,
+"depthFt": null,
+"yearSunk": null,
+"notes": "DESCRIPTION 01 1936 24 NO.8380; CARGO, 3482 GT,SUNK 11/4/35 BY MARINE CASUALTY; POSITION ACCURACY WITHIN 1 MILE",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Montgomery",
+"lat": 25.500386,
+"lon": -80.199769,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00084 DESCRIPTION 24 NO.1412; BARGE, 294 GT; SUNK 1/27/43 BY MARINE CASUALTY; POS. ACCURACY 3-5 MILES 61",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Republic",
+"lat": 27.010333,
+"lon": -80.044761,
+"depthFt": 31,
+"yearSunk": null,
+"notes": "HISTORY NM21/42 REPORTED AT LAT. 27-00-38N, 80-02-37W. NM38/44 DREPORTED DEMOLISHED AND WD CLEARED TO 31 FT. NM43/44 SEE NM38/44 DES",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 25.518717,
+"lon": -80.306442,
+"depthFt": null,
+"yearSunk": null,
+"notes": "HISTORY LNM15/83 (4/13/83); 7TH CG DIST--A DERELICT VESSEL, APPROX. 35FT LENGTH, HAS BEEN REP. SUNK NEAR THE ENTRANCE TO BLACK POINT IN APPROX. POS. LAT 25-31-06N, LONG 80-18-24W (ENT 5/89 MJF)",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Unidentified wreck",
+"lat": 26.563681,
+"lon": -80.038094,
+"depthFt": null,
+"yearSunk": null,
+"notes": "00133 DESCRIPTION 24 NO.1627; POSITION ACCURACY WITHIN 1 MILE; REPORTED THROUGH H.O. CHART RECORDS SURVEY REQUIREMENTS NOT DETERMINED",
+"source": "NOAA AWOIS"
+},
+{
+"name": "Charted wreck",
+"lat": 26.480648,
+"lon": -80.040324,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.064579,
+"lon": -80.054975,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.8279,
+"lon": -79.970811,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.816515,
+"lon": -79.949811,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.034641,
+"lon": -79.934781,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.363333,
+"lon": -80.061667,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.584732,
+"lon": -80.012709,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.874837,
+"lon": -80.020158,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.85,
+"lon": -80.05,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.883877,
+"lon": -80.08824,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.591219,
+"lon": -80.095654,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.015283,
+"lon": -80.035597,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.991177,
+"lon": -80.035006,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.215982,
+"lon": -79.994031,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.125693,
+"lon": -80.102022,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.287957,
+"lon": -80.122078,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.384188,
+"lon": -80.05059,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.579348,
+"lon": -80.032871,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.783435,
+"lon": -80.05078,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.701877,
+"lon": -80.011482,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.882147,
+"lon": -80.091242,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.016117,
+"lon": -80.048945,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.263454,
+"lon": -80.064699,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.49918,
+"lon": -80.035307,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.00395,
+"lon": -80.083015,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.303576,
+"lon": -80.081357,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.551,
+"lon": -79.934547,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.904715,
+"lon": -80.049753,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.048787,
+"lon": -80.034768,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.03365,
+"lon": -79.933699,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.249583,
+"lon": -80.04093,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.100848,
+"lon": -80.030651,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.09321,
+"lon": -80.02343,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.103298,
+"lon": -80.021548,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.165915,
+"lon": -79.999699,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.138872,
+"lon": -79.999305,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.823423,
+"lon": -79.972672,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.812125,
+"lon": -79.951342,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.015086,
+"lon": -80.085305,
+"depthFt": 10,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.148007,
+"lon": -79.933192,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.336328,
+"lon": -80.075475,
+"depthFt": 24,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.533603,
+"lon": -80.100015,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.624611,
+"lon": -80.050135,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.91,
+"lon": -79.925,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.100545,
+"lon": -80.018638,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.051073,
+"lon": -80.06622,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.067965,
+"lon": -80.061856,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.166667,
+"lon": -79.858333,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.443518,
+"lon": -80.115993,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.972937,
+"lon": -80.024797,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.267561,
+"lon": -80.075525,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.581495,
+"lon": -79.965635,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.916807,
+"lon": -80.052196,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.873071,
+"lon": -80.018124,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.781716,
+"lon": -79.949264,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.199301,
+"lon": -80.161343,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.650092,
+"lon": -80.064735,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.816892,
+"lon": -80.050932,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.074075,
+"lon": -80.053625,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.90511,
+"lon": -79.938539,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.316739,
+"lon": -80.065988,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.467491,
+"lon": -80.034745,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.640472,
+"lon": -79.978718,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.682488,
+"lon": -79.932093,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.791277,
+"lon": -80.052247,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.123017,
+"lon": -80.08086,
+"depthFt": 60,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.449599,
+"lon": -80.056451,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.516736,
+"lon": -80.032597,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.516263,
+"lon": -80.017073,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.516538,
+"lon": -79.984082,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.569914,
+"lon": -80.027177,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.790478,
+"lon": -79.933124,
+"depthFt": 604,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.009332,
+"lon": -80.042804,
+"depthFt": 30,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.561921,
+"lon": -80.034456,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.014172,
+"lon": -80.085893,
+"depthFt": 11,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.052456,
+"lon": -80.06609,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.312922,
+"lon": -80.221758,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.318724,
+"lon": -80.224216,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.305598,
+"lon": -80.088146,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.302679,
+"lon": -80.32329,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.42378,
+"lon": -80.127119,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.343384,
+"lon": -80.164277,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.425423,
+"lon": -80.127563,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.325619,
+"lon": -80.215835,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.442276,
+"lon": -80.214778,
+"depthFt": 3,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.467039,
+"lon": -80.116536,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.313606,
+"lon": -80.256099,
+"depthFt": 10,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.339223,
+"lon": -80.236698,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.400154,
+"lon": -80.133375,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.308505,
+"lon": -80.266639,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.472883,
+"lon": -80.173166,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.424873,
+"lon": -80.12567,
+"depthFt": 1,
+"category": null,
+"notes": "Bares at mean lower low water",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.530868,
+"lon": -80.280725,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.571194,
+"lon": -80.125833,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.541667,
+"lon": -80.143333,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.678473,
+"lon": -80.175051,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.65,
+"lon": -80.144444,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.649869,
+"lon": -80.21681,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.526613,
+"lon": -80.174166,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.662977,
+"lon": -80.177184,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.528994,
+"lon": -80.309455,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.752155,
+"lon": -80.135062,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Jesula II",
+"lat": 25.790446,
+"lon": -80.049945,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.719604,
+"lon": -80.076448,
+"depthFt": 231,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.625698,
+"lon": -80.049668,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.699383,
+"lon": -80.092505,
+"depthFt": 24,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.776545,
+"lon": -80.081809,
+"depthFt": 129,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.875044,
+"lon": -80.11935,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.883956,
+"lon": -80.091393,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.904958,
+"lon": -79.937426,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.032994,
+"lon": -79.932151,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.825759,
+"lon": -80.07672,
+"depthFt": 221,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.834013,
+"lon": -80.076956,
+"depthFt": 227,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.838088,
+"lon": -80.07429,
+"depthFt": 289,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.859096,
+"lon": -80.077959,
+"depthFt": 212,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.830825,
+"lon": -80.072451,
+"depthFt": 321,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.827141,
+"lon": -80.078166,
+"depthFt": 199,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.148907,
+"lon": -79.86622,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.316667,
+"lon": -80.065,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.348716,
+"lon": -80.068387,
+"depthFt": 0,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.323453,
+"lon": -80.068019,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.267068,
+"lon": -80.074754,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.102778,
+"lon": -80.020833,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.192133,
+"lon": -80.09139,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.327346,
+"lon": -80.07203,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.572254,
+"lon": -80.027428,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.454507,
+"lon": -80.056757,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.50045,
+"lon": -80.033575,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.517175,
+"lon": -80.033392,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.813531,
+"lon": -79.950038,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.917136,
+"lon": -80.050348,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.824141,
+"lon": -79.972425,
+"depthFt": 395,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.875441,
+"lon": -80.018073,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.288952,
+"lon": -80.121292,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.126727,
+"lon": -80.101839,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.722448,
+"lon": -80.238472,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.685674,
+"lon": -80.237097,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.723874,
+"lon": -80.23915,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.722596,
+"lon": -80.228571,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.708734,
+"lon": -80.224812,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.687514,
+"lon": -80.175457,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.686719,
+"lon": -80.17918,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.724151,
+"lon": -80.227501,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.721141,
+"lon": -80.235217,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.718867,
+"lon": -80.232199,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.718461,
+"lon": -80.218437,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.717836,
+"lon": -80.233024,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.723526,
+"lon": -80.230015,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.716531,
+"lon": -80.214911,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.72289,
+"lon": -80.237521,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.721884,
+"lon": -80.237481,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.72029,
+"lon": -80.236553,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.772729,
+"lon": -80.200539,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.770745,
+"lon": -80.199823,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.300358,
+"lon": -80.349893,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.30242,
+"lon": -80.322125,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.342192,
+"lon": -80.23741,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.974769,
+"lon": -80.123437,
+"depthFt": 12,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.079193,
+"lon": -80.190789,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.72868,
+"lon": -80.229919,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.76004,
+"lon": -80.153892,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.783333,
+"lon": -80.169444,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.783741,
+"lon": -80.146464,
+"depthFt": 6,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.80196,
+"lon": -80.184216,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.835516,
+"lon": -80.168883,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.857307,
+"lon": -80.165093,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.85092,
+"lon": -80.148402,
+"depthFt": 7,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.854833,
+"lon": -80.152731,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.843274,
+"lon": -80.141689,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.808104,
+"lon": -80.144223,
+"depthFt": 13,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.833727,
+"lon": -80.149839,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.93675,
+"lon": -80.14802,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.937347,
+"lon": -80.13152,
+"depthFt": 17,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.933468,
+"lon": -80.128128,
+"depthFt": 7,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.878462,
+"lon": -80.156939,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.947188,
+"lon": -80.131429,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.884579,
+"lon": -80.147496,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.948234,
+"lon": -80.139439,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.948209,
+"lon": -80.131214,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.928402,
+"lon": -80.13415,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 25.888345,
+"lon": -80.14992,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.313329,
+"lon": -80.080639,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.369489,
+"lon": -80.071425,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.368467,
+"lon": -80.073727,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.328123,
+"lon": -80.07193,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.402979,
+"lon": -80.0679,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.452836,
+"lon": -80.058184,
+"depthFt": null,
+"category": null,
+"notes": "Awash at mean lower low water",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.437245,
+"lon": -80.064817,
+"depthFt": null,
+"category": null,
+"notes": "Uncovers",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.40053,
+"lon": -80.069173,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.453904,
+"lon": -80.056284,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.517863,
+"lon": -80.054184,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.581109,
+"lon": -80.04696,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.582798,
+"lon": -80.047237,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.631309,
+"lon": -80.043723,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.678184,
+"lon": -80.047183,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.897039,
+"lon": -80.074024,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.894735,
+"lon": -80.07566,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.974089,
+"lon": -80.134278,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.942519,
+"lon": -80.087008,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.972457,
+"lon": -80.08684,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.933088,
+"lon": -80.084041,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.971426,
+"lon": -80.086367,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.230379,
+"lon": -80.215967,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.253102,
+"lon": -80.213658,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 27.333678,
+"lon": -80.264696,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.774806,
+"lon": -80.050278,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.758235,
+"lon": -80.041381,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.779222,
+"lon": -80.049222,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.806302,
+"lon": -80.046081,
+"depthFt": null,
+"category": null,
+"notes": "Wrecks",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.778451,
+"lon": -80.045058,
+"depthFt": null,
+"category": null,
+"notes": "Wrecks",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.783708,
+"lon": -80.045662,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.778778,
+"lon": -80.048111,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.779194,
+"lon": -80.046889,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.803197,
+"lon": -80.049754,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.778651,
+"lon": -80.043397,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.059008,
+"lon": -80.115652,
+"depthFt": null,
+"category": null,
+"notes": "Wrecks",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.059788,
+"lon": -80.144792,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.037974,
+"lon": -80.117515,
+"depthFt": 10,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.061133,
+"lon": -80.116503,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.057707,
+"lon": -80.115562,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.05326,
+"lon": -80.115372,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.059465,
+"lon": -80.140909,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Charted wreck",
+"lat": 26.119225,
+"lon": -80.147538,
+"depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+}
+]
+}

@@ -160,3 +160,8 @@ iframe.sv { width: 100%; height: 280px; border: 0; border-radius: 10px; margin-t
   #map { height: 420px; }
   body { background: #fff; }
 }
+
+.map-wrap { position: relative; }
+.flash { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: #0d2233; color: #fff; padding: .5rem .9rem; border-radius: 999px; font-size: .9rem; opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 1000; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.flash.show { opacity: 1; transform: translate(-50%, 0); }
+.things .btn.small { padding: .1rem .55rem; margin-left: .3rem; }

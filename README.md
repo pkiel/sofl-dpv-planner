@@ -61,6 +61,12 @@ Without a key, Street View opens in a new tab. To show it inside the page, creat
 - The ocean current number comes from a model grid that is several miles wide, so near shore it can pick up the Gulf Stream edge and read high or low. Treat it as a guide and check on the surface before you commit.
 - Open-Meteo is free for non-commercial use. If you ever charge for the site, switch to their paid API plan.
 
+## Wreck data
+The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json`: every wreck on NOAA's nautical charts plus NOAA's named historic wrecks (AWOIS) between Miami-Dade and Martin County. To add or name a wreck that's missing, put it in `data/wrecks_extra.json` like this and run `python3 scripts/build_wrecks.py`:
+```json
+[{ "name": "Example wreck", "lat": 26.30000, "lon": -80.05000, "depthFt": 170, "notes": "Freighter, sank 1987" }]
+```
+
 ## Files
 - `index.html`, `css/style.css`: the page
 - `js/app.js`: UI wiring

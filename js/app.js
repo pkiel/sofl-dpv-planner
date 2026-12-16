@@ -4,7 +4,8 @@ import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
 import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
-import { buildLegs, compassWord, DEFAULT_VARIATION_W } from "./route.js";
+import { buildLegs, compassWord, DEFAULT_VARIATION_W, optimizeOrder, detourOptions } from "./route.js";
+import { distanceFt } from "./geo.js";
 import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
 import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
@@ -121,7 +122,9 @@ function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
-const route = { points: [], markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
+const route = { points: [], names: {}, markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
+const pkey = p => p.map(v => v.toFixed(5)).join(",");
+const wpName = p => route.names[pkey(p)];
 let reefsLayer, wreckLayer, parkingLayer, monitorLayer, acroLayer, interventionLayer;
 
 function startApp() {
@@ -166,6 +169,8 @@ function startApp() {
   $("#btn-draw").onclick = () => setDrawing(!route.drawing);
   $("#btn-undo").onclick = () => { if (route.points.length > 1) { route.points.pop(); redrawRoute(); } };
   $("#btn-clear").onclick = () => { route.points = route.points.slice(0, 1); redrawRoute(); };
+  $("#btn-optimize").onclick = () => { optimizeRoute(); redrawRoute(); };
+  $("#btn-locate").onclick = useMyLocation;
   $("#return-mode").onchange = redrawRoute;
   $("#route-speed").oninput = renderRoute;
 
@@ -227,8 +232,10 @@ async function onMapClick(e) {
   div.className = "small";
   div.innerHTML = `<strong>${depth != null ? `${Math.round(depth)} ft deep` : "Depth unavailable"}</strong><br>
     ${hab ? `${esc(hab.cls)}${hab.detail && hab.detail !== hab.cls ? ` (${esc(hab.detail)})` : ""}${hab.zone ? `<br><span class="muted">${esc(hab.zone)}</span>` : ""}` : `<span class="muted">No reef map data here</span>`}
-    <br><button class="btn small" style="margin-top:.4rem">Use as entry point</button>`;
-  div.querySelector("button").onclick = () => {
+    <br><button class="btn small" style="margin-top:.4rem" data-add>➕ Add to route</button>
+    <button class="btn small ghost" style="margin-top:.4rem" data-entry>Use as entry point</button>`;
+  div.querySelector("[data-add]").onclick = () => { state.map.closePopup(); addToRoute(p, hab?.cls ? `${hab.cls}` : null); };
+  div.querySelector("[data-entry]").onclick = () => {
     state.map.closePopup();
     $("#site-select").value = "custom";
     selectSite(customSite(...p));
@@ -246,21 +253,75 @@ function setDrawing(on) {
 
 // ---------- Wrecks & artificial reefs ----------
 async function loadWrecks() {
-  try {
-    state.reefs = await loadArtificialReefs();
-    wreckLayer.clearLayers();
-    for (const r of state.reefs) {
-      const vessel = /vessel/i.test(r.type);
-      L.circleMarker([r.lat, r.lon], {
-        radius: vessel ? 6 : 4, weight: 1.5, color: "#fff",
-        fillColor: vessel ? "#d9480f" : "#f59f00", fillOpacity: .95
-      }).bindPopup(`<strong>${esc(r.name)}</strong><br>${esc(r.material || r.type)}<br>
-        Depth ${fmt(r.depthFt)} ft${r.reliefFt ? `, relief ${fmt(r.reliefFt)} ft` : ""}<br>
-        <span class="muted">${esc(r.description)}${r.deployed ? ` · deployed ${esc(r.deployed)}` : ""}</span>`)
-        .addTo(wreckLayer);
+  const [fwc, noaa] = await Promise.allSettled([
+    loadArtificialReefs(),
+    fetch("data/wrecks.json").then(r => r.json()).then(j => j.wrecks.map(w => ({
+      name: w.name, lat: w.lat, lon: w.lon, depthFt: w.depthFt, type: "Vessel", noaa: true,
+      material: w.category || (w.source === "NOAA AWOIS" ? "Historic wreck" : "Charted wreck"),
+      description: [w.yearSunk && `Sunk ${w.yearSunk}`, w.notes].filter(Boolean).join(". "), source: w.source
+    })))
+  ]);
+  if (fwc.status === "rejected") console.warn("Artificial reefs failed", fwc.reason);
+  state.reefs = [...(fwc.value || []), ...(noaa.value || [])];
+  wreckLayer.clearLayers();
+  for (const r of state.reefs) {
+    const vessel = /vessel/i.test(r.type);
+    L.circleMarker([r.lat, r.lon], {
+      radius: r.noaa ? 5 : vessel ? 6 : 4, weight: 1.5, color: "#fff",
+      fillColor: r.noaa ? "#6b4f3a" : vessel ? "#d9480f" : "#f59f00", fillOpacity: .95
+    }).bindPopup(() => popupWithAdd(`<strong>${esc(r.name)}</strong><br>${esc(r.material || r.type)}<br>
+      ${r.depthFt ? `Depth ${fmt(r.depthFt)} ft` : "Depth: tap the map nearby for bathymetry"}${r.reliefFt ? `, relief ${fmt(r.reliefFt)} ft` : ""}<br>
+      <span class="muted">${esc((r.description || "").slice(0, 280))}${r.deployed ? ` · deployed ${esc(r.deployed)}` : ""}<br>Source: ${esc(r.source || "FWC artificial reefs")}</span>`,
+      [r.lat, r.lon], r.name)).addTo(wreckLayer);
+  }
+  renderRoute();
+}
+
+// Popup body with an "Add to route" button.
+function popupWithAdd(html, p, name) {
+  const div = document.createElement("div");
+  div.className = "small";
+  div.innerHTML = html + `<div style="margin-top:.45rem"><button class="btn small">➕ Add to route</button></div>`;
+  div.querySelector("button").onclick = () => { state.map.closePopup(); addToRoute(p, name); };
+  return div;
+}
+
+function addToRoute(p, name) {
+  if (!route.points.length) route.points = [[state.site.lat, state.site.lon]];
+  if (route.points.some(q => pkey(q) === pkey(p))) return;
+  route.points.push(p);
+  if (name) route.names[pkey(p)] = name;
+  optimizeRoute();
+  redrawRoute();
+  switchTab("route");
+  flash(`Added ${name || "waypoint"} and re-ordered the route for the shortest scoot.`);
+}
+
+function optimizeRoute() {
+  if (route.points.length < 3) return;
+  const [entry, ...rest] = route.points;
+  const order = optimizeOrder(entry, rest.map(p => ({ p })), routeOptions());
+  route.points = [entry, ...order.map(o => o.p)];
+}
+
+function flash(text) {
+  const el = $("#flash");
+  el.textContent = text; el.classList.add("show");
+  clearTimeout(flash.t); flash.t = setTimeout(() => el.classList.remove("show"), 3500);
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) return flash("This browser can't share your location.");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const p = [pos.coords.latitude, pos.coords.longitude];
+    let best = null;
+    for (const s of SITES) {
+      const d = distanceFt(p, [s.lat, s.lon]);
+      if (!best || d < best.d) best = { s, d };
     }
-    renderRoute();
-  } catch (err) { console.warn("Artificial reefs failed", err); }
+    if (best && best.d < 5280) { $("#site-select").value = best.s.id; selectSite(best.s); flash(`Nearest entry: ${best.s.name}`); }
+    else { $("#site-select").value = "custom"; selectSite(customSite(...p)); flash("Using your current location as the entry."); }
+  }, () => flash("Couldn't get your location."), { enableHighAccuracy: true, timeout: 10000 });
 }
 
 // ---------- Coral ----------
@@ -270,12 +331,12 @@ async function loadCoral() {
     acroLayer.clearLayers(); monitorLayer.clearLayers();
     for (const a of state.coral.acropora) {
       L.circleMarker([a.lat, a.lon], { radius: 4, weight: 1, color: "#fff", fillColor: "#c026d3", fillOpacity: .9 })
-        .bindPopup(`<strong>${esc(a.species)}</strong><br><span class="muted">${esc(a.source)}${a.year && a.year !== "-" ? `, ${esc(a.year)}` : ""}</span>${a.notes ? `<br>${esc(a.notes)}` : ""}`)
+        .bindPopup(() => popupWithAdd(`<strong>${esc(a.species)}</strong><br><span class="muted">${esc(a.source)}${a.year && a.year !== "-" ? `, ${esc(a.year)}` : ""}</span>${a.notes ? `<br>${esc(a.notes)}` : ""}`, [a.lat, a.lon], a.species.split(" (")[0]))
         .addTo(acroLayer);
     }
     for (const m of state.coral.monitoring) {
       L.circleMarker([m.lat, m.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#16a34a", fillOpacity: .95 })
-        .bindPopup(`<strong>${esc(m.name)}</strong><br>SECREMP coral monitoring site${m.depthFt ? `, ${m.depthFt} ft` : ""}<br><span class="muted">Surveyed since ${esc(m.since)}</span>`)
+        .bindPopup(() => popupWithAdd(`<strong>${esc(m.name)}</strong><br>SECREMP coral monitoring site${m.depthFt ? `, ${m.depthFt} ft` : ""}<br><span class="muted">Surveyed since ${esc(m.since)}</span>`, [m.lat, m.lon], m.name))
         .addTo(monitorLayer);
     }
     renderRoute();
@@ -285,9 +346,9 @@ async function loadCoral() {
     interventionLayer.clearLayers();
     for (const t of state.intervention) {
       L.circleMarker([t.lat, t.lon], { radius: 5, weight: 1.5, color: "#fff", fillColor: "#0891b2", fillOpacity: .95 })
-        .bindPopup(`<strong>${esc(t.site)}</strong><br>Coral disease treatment site, ${esc(t.source)}<br>
+        .bindPopup(() => popupWithAdd(`<strong>${esc(t.site)}</strong><br>Coral disease treatment site, ${esc(t.source)}<br>
           ${t.treatments} treatment${t.treatments > 1 ? "s" : ""}, ${esc(t.years)}<br>
-          <span class="muted">${t.species.slice(0, 4).map(commonCoralName).map(esc).join("<br>")}</span>`)
+          <span class="muted">${t.species.slice(0, 4).map(commonCoralName).map(esc).join("<br>")}</span>`, [t.lat, t.lon], t.site))
         .addTo(interventionLayer);
     }
     renderRoute();
@@ -303,8 +364,13 @@ function redrawRoute() {
       draggable: i > 0,
       icon: L.divIcon({ className: "wp", html: `<span>${i === 0 ? "E" : i}</span>`, iconSize: [26, 26] })
     }).addTo(state.map);
+    if (wpName(p)) m.bindTooltip(wpName(p), { direction: "top", offset: [0, -12] });
     if (i > 0) {
-      m.on("dragend", () => { route.points[i] = [m.getLatLng().lat, m.getLatLng().lng]; redrawRoute(); });
+      m.on("dragend", () => {
+        const np = [m.getLatLng().lat, m.getLatLng().lng], old = pkey(route.points[i]);
+        if (route.names[old]) { route.names[pkey(np)] = route.names[old]; delete route.names[old]; }
+        route.points[i] = np; redrawRoute();
+      });
       m.on("contextmenu", () => { route.points.splice(i, 1); redrawRoute(); });
     }
     return m;
@@ -397,7 +463,11 @@ function renderRoute() {
     ${warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}`;
 
   const n = route.points.length - 1;
-  const label = i => (i === 0 || i === r.path.length - 1) && opts.returnMode !== "none" && (i === 0 || r.path[i] === route.points[0]) ? "Entry" : `WP ${i <= n ? i : 2 * n - i}`;
+  const label = i => {
+    if (i === 0 || r.path[i] === route.points[0]) return "Entry";
+    const wi = i <= n ? i : 2 * n - i, nm = wpName(r.path[i]);
+    return `WP ${wi}${nm ? ` <span class="muted">(${esc(nm)})</span>` : ""}`;
+  };
   legsEl.innerHTML = `<thead><tr><th>#</th><th>Leg</th><th>Heading</th><th>Scoot</th><th>Clock</th><th>Depth at end</th><th>Bottom</th></tr></thead><tbody>` +
     r.legs.map((L_, i) => {
       const d = det(L_.to);
@@ -413,13 +483,44 @@ function renderRoute() {
 
   const habs = route.habitats || [];
   thingsEl.innerHTML = `<h2>Things to see</h2><ul class="things">` +
-    (near.length ? near.slice(0, 8).map(x => `<li><strong>${esc(x.reef.name)}</strong>: ${esc(x.reef.material || x.reef.type)}, ${fmt(x.reef.depthFt)} ft, ${fmt(x.off)} ft off your route</li>`).join("") : "") +
+    (near.length ? near.slice(0, 8).map(x => `<li><strong>${esc(x.reef.name)}</strong>: ${esc(x.reef.material || x.reef.type)}${x.reef.depthFt ? `, ${fmt(x.reef.depthFt)} ft` : ""}, ${fmt(x.off)} ft off your route</li>`).join("") : "") +
     (acroNear.length ? `<li><strong>${acroNear.length} staghorn/elkhorn coral sighting${acroNear.length > 1 ? "s" : ""}</strong> recorded within 300 ft of your route. Look, don't touch; they're threatened species.</li>` : "") +
     treatNear.slice(0, 4).map(t => `<li><strong>${esc(t.site)}</strong>: coral disease treatment site, ${t.treatments} treatment${t.treatments > 1 ? "s" : ""} for stony coral tissue loss disease (${esc(t.years)}) on colonies such as ${esc(t.species.slice(0, 2).map(sp => commonCoralName(sp).split(" (")[0]).join(" and "))}. Look for the numbered tags.</li>`).join("") +
     monNear.map(m => `<li><strong>${esc(m.name)}</strong>: long-term coral monitoring site. Avoid the pins and transect markers.</li>`).join("") +
     (habs.length ? `<li>Bottom types you'll cross: ${habs.map(esc).join(", ")}</li>` : "") +
     (!near.length && !habs.length && !acroNear.length && !monNear.length && !treatNear.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
-    `</ul><p class="muted small">Headings are magnetic (about ${DEFAULT_VARIATION_W}° W variation). Times assume a constant ${opts.speedFtMin} ft/min. Right-click (long-press) a waypoint to delete it.</p>`;
+    `</ul>` + detourHtml(r) + `<p class="muted small">Headings are magnetic (about ${DEFAULT_VARIATION_W}° W variation). Times assume a constant ${opts.speedFtMin} ft/min. Right-click (long-press) a waypoint to delete it.</p>`;
+  wireDetours();
+}
+
+// Points of interest near the route that are worth a short detour.
+function detourHtml(r) {
+  const b = L.latLngBounds(route.points).pad(0.6);
+  const inRoute = new Set(route.points.map(pkey));
+  const pois = [];
+  for (const x of state.reefs || []) pois.push({ p: [x.lat, x.lon], name: x.name, kind: x.noaa ? "Wreck" : /vessel/i.test(x.type) ? "Wreck" : "Artificial reef" });
+  for (const x of state.intervention || []) pois.push({ p: [x.lat, x.lon], name: x.site, kind: "Coral treatment site" });
+  for (const x of state.coral?.monitoring || []) pois.push({ p: [x.lat, x.lon], name: x.name, kind: "Coral monitoring site" });
+  for (const x of state.coral?.acropora || []) pois.push({ p: [x.lat, x.lon], name: x.species.split(" (")[0], kind: "Staghorn/elkhorn sighting" });
+  const cand = pois.filter(x => b.contains(x.p) && !inRoute.has(pkey(x.p)));
+  const opts = detourOptions(route.points, cand, routeOptions(), 6);
+  // One suggestion per kind+name so a cluster of sightings doesn't flood the list.
+  const seen = new Set(), list = [];
+  for (const d of opts) { const k = d.kind + d.name; if (!seen.has(k)) { seen.add(k); list.push(d); } if (list.length >= 6) break; }
+  route.detours = list;
+  if (!list.length) return "";
+  return `<h2>Worth a detour</h2><ul class="things">` + list.map((d, i) =>
+    `<li><strong>${esc(d.name)}</strong> <span class="pill">${esc(d.kind)}</span> adds about ${fmt(d.extraMin, 1)} min
+     <button class="btn small ghost" data-detour="${i}">Add</button></li>`).join("") + `</ul>`;
+}
+
+function wireDetours() {
+  $$("[data-detour]").forEach(b => b.onclick = () => {
+    const d = route.detours[+b.dataset.detour];
+    route.points.splice(d.index, 0, d.p);
+    route.names[pkey(d.p)] = d.name;
+    redrawRoute();
+  });
 }
 
 // ---------- Parking ----------
@@ -493,7 +594,7 @@ async function runSuggest() {
 function planSuggestion(s) {
   $("#site-select").value = s.site.id;
   selectSite(s.site);
-  if (s.target) route.points = [[s.site.lat, s.site.lon], [s.target.lat, s.target.lon]];
+  if (s.target) { route.points = [[s.site.lat, s.site.lon], [s.target.lat, s.target.lon]]; route.names[pkey([s.target.lat, s.target.lon])] = s.title; }
   $("#return-mode").value = "retrace";
   $("#plan-name").value = s.title;
   redrawRoute();
@@ -628,7 +729,7 @@ async function saveCurrentPlan() {
       site: { id: state.site.id, name: state.site.name, lat: state.site.lat, lon: state.site.lon },
       dive_date: $("#dive-date").value,
       dive_time: $("#dive-time").value,
-      inputs: { ...inputs, route: { points: route.points, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100 } },
+      inputs: { ...inputs, route: { points: route.points, names: route.names, returnMode: $("#return-mode").value, speedFtMin: parseFloat($("#route-speed").value) || 100 } },
       results: r && route.points.length > 1
         ? { distanceFt: r.totalFt, turnMin: r.turnAt?.stillMin, scooterMin: r.totalStillMin, waypoints: route.points.length - 1 }
         : { distanceFt: results.distanceFt, turnMin: results.turnMin, scooterMin: results.scooterMin, endPsi: results.endPsi, limitedBy: results.limitedBy },
@@ -672,6 +773,7 @@ function openPlan(p) {
   selectSite(site);
   if (rt?.points?.length) {
     route.points = rt.points;
+    route.names = rt.names || {};
     $("#return-mode").value = rt.returnMode || "retrace";
     $("#route-speed").value = rt.speedFtMin || 100;
     redrawRoute();
