@@ -8,6 +8,7 @@ export const INTERESTS = {
   reef: "Natural reef",
   ledges: "Ledges",
   artificial: "Artificial reef modules",
+  coral: "Staghorn / elkhorn coral",
   turtles: "Turtles",
   macro: "Macro critters (inlet)",
   shallow: "Shallow and easy"
@@ -17,6 +18,7 @@ const KEYWORDS = [
   [/wreck|ship|barge|tug|freighter/i, "wreck"],
   [/ledge|overhang|lobster/i, "ledges"],
   [/reef|coral|fish/i, "reef"],
+  [/staghorn|elkhorn|acropora|cervicornis|palmata|coral/i, "coral"],
   [/turtle/i, "turtles"],
   [/macro|seahorse|frogfish|octopus|nudibranch|critter|muck|blue heron|bridge/i, "macro"],
   [/module|reef ?ball|artificial/i, "artificial"],
@@ -38,7 +40,7 @@ export function parseRequest(text) {
   return prefs;
 }
 
-export function suggestDives({ sites, reefs = [], prefs, speedFtMin = 100, ratings = {} }) {
+export function suggestDives({ sites, reefs = [], coral = null, prefs, speedFtMin = 100, ratings = {} }) {
   const want = prefs.interests || new Set();
   const maxDepth = prefs.maxDepthFt || 60;
   const maxScoot = prefs.maxScootMin || 40;
@@ -46,15 +48,18 @@ export function suggestDives({ sites, reefs = [], prefs, speedFtMin = 100, ratin
   const condScore = id => ({ Good: 2, Fair: 0.5, Poor: -3 }[ratings[id]] ?? 0);
   const inArea = s => !prefs.area || (s.county || s.area || "").includes(prefs.area);
 
+  const reachFt = maxScoot * speedFtMin / 2;
   for (const s of sites) {
     if (!inArea(s)) continue;
+    const acro = (coral?.acropora || []).filter(a => distanceFt([s.lat, s.lon], [a.lat, a.lon]) <= reachFt).length;
     const hits = (s.features || []).filter(f => want.has(f));
+    if (want.has("coral") && acro) hits.push("coral");
     if (want.size && !hits.length) continue;
     const depth = s.typicalDepthFt || 20;
     if (depth > maxDepth) continue;
     out.push({
       kind: "site", site: s, target: null, title: s.name,
-      detail: `Beach dive, typically ${depth} ft. ${s.notes}`,
+      detail: `Beach dive, typically ${depth} ft. ${s.notes}${acro ? ` ${acro} staghorn/elkhorn sightings recorded within scooter range.` : ""}`,
       reasons: hits.map(h => INTERESTS[h]),
       score: hits.length * 3 + condScore(s.id) + (want.has("shallow") && depth <= 25 ? 1 : 0)
     });

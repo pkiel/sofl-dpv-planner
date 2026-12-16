@@ -3,7 +3,7 @@ import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, ra
 import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
-import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
+import { makeBaseLayers, makeReefLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
 import { buildLegs, compassWord, DEFAULT_VARIATION_W } from "./route.js";
 import { findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
@@ -122,7 +122,7 @@ function localDateStr(d = new Date()) {
 }
 
 const route = { points: [], markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [] };
-let reefsLayer, wreckLayer, parkingLayer;
+let reefsLayer, wreckLayer, parkingLayer, monitorLayer, acroLayer;
 
 function startApp() {
   const sel = $("#site-select");
@@ -142,10 +142,14 @@ function startApp() {
   const bathy = makeBathyLayer();
   wreckLayer = L.layerGroup().addTo(state.map);
   parkingLayer = L.layerGroup().addTo(state.map);
+  monitorLayer = L.layerGroup();
+  acroLayer = L.layerGroup().addTo(state.map);
   L.control.layers(bases, {
     "Reef habitat (FWC Unified Reef Map)": reefsLayer,
     "Bathymetry (NOAA NCEI)": bathy,
     "Wrecks & artificial reefs (FWC)": wreckLayer,
+    "Staghorn & elkhorn coral sightings": acroLayer,
+    "Coral monitoring sites (SECREMP)": monitorLayer,
     "Parking (OpenStreetMap)": parkingLayer
   }, { collapsed: window.innerWidth < 900 }).addTo(state.map);
   L.control.scale({ imperial: true, metric: false }).addTo(state.map);
@@ -154,6 +158,7 @@ function startApp() {
     .addTo(state.map).bindTooltip(s.name).on("click", e => { L.DomEvent.stop(e); sel.value = s.id; selectSite(s); }));
   state.map.on("click", onMapClick);
   loadWrecks();
+  loadCoral();
 
   // Route toolbar
   $("#btn-draw").onclick = () => setDrawing(!route.drawing);
@@ -256,6 +261,25 @@ async function loadWrecks() {
   } catch (err) { console.warn("Artificial reefs failed", err); }
 }
 
+// ---------- Coral ----------
+async function loadCoral() {
+  try {
+    state.coral = await loadCoralData();
+    acroLayer.clearLayers(); monitorLayer.clearLayers();
+    for (const a of state.coral.acropora) {
+      L.circleMarker([a.lat, a.lon], { radius: 4, weight: 1, color: "#fff", fillColor: "#c026d3", fillOpacity: .9 })
+        .bindPopup(`<strong>${esc(a.species)}</strong><br><span class="muted">${esc(a.source)}${a.year && a.year !== "-" ? `, ${esc(a.year)}` : ""}</span>${a.notes ? `<br>${esc(a.notes)}` : ""}`)
+        .addTo(acroLayer);
+    }
+    for (const m of state.coral.monitoring) {
+      L.circleMarker([m.lat, m.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#16a34a", fillOpacity: .95 })
+        .bindPopup(`<strong>${esc(m.name)}</strong><br>SECREMP coral monitoring site${m.depthFt ? `, ${m.depthFt} ft` : ""}<br><span class="muted">Surveyed since ${esc(m.since)}</span>`)
+        .addTo(monitorLayer);
+    }
+    renderRoute();
+  } catch (err) { console.warn("Coral data failed", err); }
+}
+
 // ---------- Route ----------
 function redrawRoute() {
   route.markers.forEach(m => m.remove());
@@ -331,6 +355,9 @@ function renderRoute() {
   }
   near.sort((a, b) => a.off - b.off);
   route.things = near;
+  const minOff = pt => Math.min(...r.legs.map(leg => distToSegmentFt([pt.lat, pt.lon], leg.from, leg.to)));
+  const acroNear = (state.coral?.acropora || []).filter(a => minOff(a) <= 300);
+  const monNear = (state.coral?.monitoring || []).filter(m => minOff(m) <= 500);
 
   // Compare to battery and gas from the planner tab.
   const p = getPlanInputs();
@@ -372,8 +399,10 @@ function renderRoute() {
   const habs = route.habitats || [];
   thingsEl.innerHTML = `<h2>Things to see</h2><ul class="things">` +
     (near.length ? near.slice(0, 8).map(x => `<li><strong>${esc(x.reef.name)}</strong>: ${esc(x.reef.material || x.reef.type)}, ${fmt(x.reef.depthFt)} ft, ${fmt(x.off)} ft off your route</li>`).join("") : "") +
+    (acroNear.length ? `<li><strong>${acroNear.length} staghorn/elkhorn coral sighting${acroNear.length > 1 ? "s" : ""}</strong> recorded within 300 ft of your route. Look, don't touch; they're threatened species.</li>` : "") +
+    monNear.map(m => `<li><strong>${esc(m.name)}</strong>: long-term coral monitoring site. Avoid the pins and transect markers.</li>`).join("") +
     (habs.length ? `<li>Bottom types you'll cross: ${habs.map(esc).join(", ")}</li>` : "") +
-    (!near.length && !habs.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
+    (!near.length && !habs.length && !acroNear.length && !monNear.length ? `<li class="muted">Nothing mapped along this route yet.</li>` : "") +
     `</ul><p class="muted small">Headings are magnetic (about ${DEFAULT_VARIATION_W}° W variation). Times assume a constant ${opts.speedFtMin} ft/min. Right-click (long-press) a waypoint to delete it.</p>`;
 }
 
@@ -400,6 +429,8 @@ async function loadParking(site) {
     el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
     if (lots[0]) showStreetView(lots[0]);
   } catch (err) {
+    if (state.site !== site) return;
+    $("#streetview").innerHTML = "";
     el.innerHTML = `<p class="msg">Couldn't load parking: ${esc(err.message)}</p>
       <p class="small"><a target="_blank" rel="noopener" href="${directionsUrl(site.lat, site.lon)}">Directions to the beach entry</a></p>`;
   }
@@ -431,7 +462,8 @@ async function runSuggest() {
   };
   if (!state.reefs) { el.innerHTML = `<p class="muted">Loading the wreck list…</p>`; await loadWrecks(); }
   const ratings = { [state.site.id]: state.rating };
-  const list = suggestDives({ sites: SITES, reefs: state.reefs || [], prefs, speedFtMin: parseFloat($("#route-speed").value) || 100, ratings });
+  if (!state.coral) await loadCoral();
+  const list = suggestDives({ sites: SITES, reefs: state.reefs || [], coral: state.coral, prefs, speedFtMin: parseFloat($("#route-speed").value) || 100, ratings });
   if (!list.length) { el.innerHTML = `<p class="muted">Nothing matched. Try a deeper limit, a longer scoot time or fewer interests.</p>`; return; }
   el.innerHTML = `<h2>Suggested dives</h2>` + list.map((s, i) => `
     <div class="suggestion">
@@ -487,7 +519,7 @@ function renderConditions() {
   const w = hourAt("weather"), m = hourAt("marine");
 
   // Rating
-  const r = rateConditions({ windKn: w?.windKn, gustKn: w?.gustKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn });
+  const r = rateConditions({ windKn: w?.windKn, gustKn: w?.gustKn, windDir: w?.windDir, waveFt: m?.waveFt, currentKn: m?.currentKn, alerts });
   state.rating = r.level;
   $("#rating").innerHTML = `<div class="badge ${r.level}">${r.level}</div><div><strong>At ${esc($("#dive-time").value)} entry</strong><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 

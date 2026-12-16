@@ -114,8 +114,8 @@ export function compass(deg) {
 }
 
 // Simple go / marginal / no-go call for an east-facing South Florida beach.
-export function rateConditions({ windKn, gustKn, windDir, waveFt, currentKn }) {
-  if (windKn == null && waveFt == null && currentKn == null) {
+export function rateConditions({ windKn, gustKn, windDir, waveFt, currentKn, alerts = [] }) {
+  if (windKn == null && waveFt == null && currentKn == null && !alerts?.length) {
     return { level: "Unknown", score: -1, reasons: ["No forecast data loaded yet"] };
   }
   const reasons = [];
@@ -135,6 +135,10 @@ export function rateConditions({ windKn, gustKn, windDir, waveFt, currentKn }) {
   if (currentKn != null) {
     if (currentKn >= 1.5) bump(2, `Current ${currentKn.toFixed(1)} kn is near or above a scooter's margin`);
     else if (currentKn >= 0.8) bump(1, `Current ${currentKn.toFixed(1)} kn, plan your heading into it`);
+  }
+  for (const a of alerts || []) {
+    if (/gale|storm|hurricane|tropical|hazardous seas/i.test(a.event)) bump(2, `${a.event} in effect`);
+    else if (/small craft|rip current|high surf|marine|coastal/i.test(a.event)) bump(1, `${a.event} in effect`);
   }
   if (!reasons.length) reasons.push("Calm seas, light wind and mild current");
   return { level: ["Good", "Fair", "Poor"][score], score, reasons };

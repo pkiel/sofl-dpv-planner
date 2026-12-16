@@ -130,3 +130,44 @@ export async function depthAt(lat, lon) {
 }
 
 export { distanceFt, bearingTrue, distToSegmentFt } from "./geo.js";
+
+// ---------- Coral monitoring (FWC open data, includes NSU/NCRI survey data) ----------
+const FWC_OPEN = "https://gis.myfwc.com/hosting/rest/services/Open_Data";
+SERVICES.coralMonitoring = `${FWC_OPEN}/Coral_Reef_Evaluation_and_Monitoring_Project_Locations/MapServer/0`;
+SERVICES.acropora = `${FWC_OPEN}/Acropora_Presence_or_Absence_Locations/MapServer/1`;
+const CORAL_CACHE = "dpv_coral_v1";
+
+export async function loadCoralData() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CORAL_CACHE) || "null");
+    if (c && Date.now() - c.at < 7 * 864e5) return c.data;
+  } catch {}
+  const box = "Latitude>25.4 AND Latitude<27.3 AND Longitude>-80.3";
+  const [mon, acro] = await Promise.all([
+    getJSON(`${SERVICES.coralMonitoring}/query?` + new URLSearchParams({
+      where: "ProjectRegion='SECREMP'", outFields: "sitename,offshoreDepth,latDD,lonDD,First_Year_Surveyed,habitatid,stationid",
+      returnGeometry: "false", f: "json"
+    })),
+    getJSON(`${SERVICES.acropora}/query?` + new URLSearchParams({
+      where: `${box} AND (A__cervico='present' OR A__palmata='present')`,
+      outFields: "Latitude,Longitude,A__cervico,A__palmata,Source,Year,Notes,Depth__m_",
+      returnGeometry: "false", f: "json", resultRecordCount: "3000"
+    }))
+  ]);
+  // Monitoring sites have one row per station; keep one point per site.
+  const sites = new Map();
+  for (const { attributes: a } of mon.features) {
+    if (!sites.has(a.sitename)) sites.set(a.sitename, {
+      name: a.sitename, lat: a.latDD, lon: a.lonDD, depthFt: a.offshoreDepth ? Math.round(a.offshoreDepth * 3.28084) : null,
+      since: a.First_Year_Surveyed, habitat: a.habitatid
+    });
+  }
+  const acropora = acro.features.map(({ attributes: a }) => ({
+    lat: a.Latitude, lon: a.Longitude,
+    species: [a.A__cervico === "present" && "Staghorn (A. cervicornis)", a.A__palmata === "present" && "Elkhorn (A. palmata)"].filter(Boolean).join(", "),
+    source: a.Source, year: a.Year, notes: a.Notes && a.Notes !== "-" ? a.Notes : ""
+  })).filter(a => a.lat && a.lon);
+  const data = { monitoring: [...sites.values()], acropora };
+  try { localStorage.setItem(CORAL_CACHE, JSON.stringify({ at: Date.now(), data })); } catch {}
+  return data;
+}
