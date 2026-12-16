@@ -42,6 +42,7 @@ With `js/config.js` left empty the site runs in **demo mode**: no login, plans s
 ## Free tier limits worth knowing
 - Supabase pauses free projects after about a week with no activity. Log in to the dashboard and click Restore if that happens. Normal use of the site keeps it awake.
 - Supabase's built-in email sender only allows a few emails per hour. That's fine for a small group. For more, add your own SMTP (for example a free Resend or Brevo account) under Authentication → Emails.
+- The ocean current number comes from a model grid that is several miles wide, so near shore it can pick up the Gulf Stream edge and read high or low. Treat it as a guide and check on the surface before you commit.
 - Open-Meteo is free for non-commercial use. If you ever charge for the site, switch to their paid API plan.
 
 ## Files
