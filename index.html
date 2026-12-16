@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SoFlo DPV Dive Planner</title>
+  <meta name="description" content="Plan scooter (DPV) beach dives in South Florida with live tides, wind, seas and current.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🤿 <span>SoFlo DPV Dive Planner</span></div>
+    <div id="user-box" class="user-box hidden">
+      <span id="user-email"></span>
+      <button id="btn-signout" class="btn ghost small">Sign out</button>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner hidden">
+    Demo mode: no login is set up yet, so plans are saved only in this browser. Add your Supabase keys in <code>js/config.js</code> to turn on accounts.
+  </div>
+
+  <!-- ===== Auth ===== -->
+  <main id="auth-view" class="auth hidden">
+    <section class="card auth-card">
+      <div id="auth-signin">
+        <h1>Sign in</h1>
+        <form id="form-signin">
+          <label>Email <input type="email" name="email" required autocomplete="email"></label>
+          <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+          <button class="btn" type="submit">Sign in</button>
+        </form>
+        <p class="muted small"><a href="#" id="link-forgot">Forgot password?</a></p>
+        <p class="muted small" id="no-account-note">Accounts are invite-only. Ask Patrick for an invite link.</p>
+      </div>
+
+      <div id="auth-signup" class="hidden">
+        <h1>Create your account</h1>
+        <p class="muted">You were invited to the South Florida DPV dive planner.</p>
+        <form id="form-signup">
+          <label>Name <input type="text" name="name" required autocomplete="name"></label>
+          <label>Email <input type="email" name="email" required autocomplete="email"></label>
+          <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+          <label>Invite code <input type="text" name="invite" required></label>
+          <button class="btn" type="submit">Create account</button>
+        </form>
+        <p class="muted small">Already have an account? <a href="#" id="link-to-signin">Sign in</a></p>
+      </div>
+
+      <div id="auth-forgot" class="hidden">
+        <h1>Reset password</h1>
+        <form id="form-forgot">
+          <label>Email <input type="email" name="email" required></label>
+          <button class="btn" type="submit">Email me a reset link</button>
+        </form>
+        <p class="muted small"><a href="#" id="link-back">Back to sign in</a></p>
+      </div>
+
+      <div id="auth-setpw" class="hidden">
+        <h1>Choose a password</h1>
+        <form id="form-setpw">
+          <label>New password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+          <button class="btn" type="submit">Save password</button>
+        </form>
+      </div>
+
+      <p id="auth-msg" class="msg"></p>
+    </section>
+  </main>
+
+  <!-- ===== App ===== -->
+  <main id="app-view" class="hidden">
+    <nav class="tabs">
+      <button class="tab active" data-tab="conditions">Conditions</button>
+      <button class="tab" data-tab="planner">Dive plan</button>
+      <button class="tab" data-tab="plans">My plans</button>
+    </nav>
+
+    <section class="controls card">
+      <label>Site
+        <select id="site-select"></select>
+      </label>
+      <label>Date <input type="date" id="dive-date"></label>
+      <label>Entry time <input type="time" id="dive-time" value="09:00" step="900"></label>
+      <button id="btn-refresh" class="btn">Load conditions</button>
+    </section>
+
+    <!-- Conditions -->
+    <section id="tab-conditions" class="tab-panel">
+      <div class="grid two">
+        <div class="card">
+          <div id="map"></div>
+          <p class="muted small">Tap the map to plan a custom spot.</p>
+          <p id="site-notes" class="small"></p>
+          <p id="site-links" class="small"></p>
+        </div>
+        <div>
+          <div id="rating" class="card rating"></div>
+          <div class="grid stats" id="stats"></div>
+          <div id="alerts"></div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <h2>Tides <span class="muted small" id="tide-station"></span></h2>
+          <ul id="tides" class="tides"></ul>
+        </div>
+        <div class="card">
+          <h2>Hour by hour</h2>
+          <div class="table-wrap"><table id="hourly"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Planner -->
+    <section id="tab-planner" class="tab-panel hidden">
+      <div class="grid two">
+        <form id="plan-form" class="card plan-form">
+          <h2>Dive</h2>
+          <div class="row">
+            <label>Max depth (ft) <input type="number" name="depthFt" min="5" max="200" step="1"></label>
+            <label>Gas
+              <select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option></select>
+            </label>
+            <label>Max runtime (min, 0 = none) <input type="number" name="maxRuntimeMin" min="0" step="1"></label>
+          </div>
+          <h2>Scooter</h2>
+          <div class="row">
+            <label>Cruise speed (ft/min) <input type="number" name="dpvSpeedFtMin" min="20" step="5"></label>
+            <label>Burn time at that speed (min) <input type="number" name="burnTimeMin" min="5" step="1"></label>
+            <label>Battery reserve (%) <input type="number" name="batteryReservePct" min="0" max="90" step="1"></label>
+          </div>
+          <p class="muted small" id="speed-hint"></p>
+          <h2>Current</h2>
+          <div class="row">
+            <label>Current (kn) <input type="number" name="currentKn" min="0" step="0.1"></label>
+            <label>Route vs current
+              <select name="currentMode">
+                <option value="against_out">Into it on the way out</option>
+                <option value="with_out">With it on the way out</option>
+                <option value="cross">Across it</option>
+                <option value="none">No current</option>
+              </select>
+            </label>
+            <label>Kick speed if DPV fails (ft/min) <input type="number" name="swimSpeedFtMin" min="10" step="5"></label>
+          </div>
+          <button type="button" id="btn-use-current" class="btn ghost small">Use forecast current for entry time</button>
+          <h2>Gas</h2>
+          <div class="row">
+            <label>Cylinder (cu ft) <input type="number" name="cylCuft" min="10" step="0.1"></label>
+            <label>Rated pressure (psi) <input type="number" name="cylRatedPsi" min="1000" step="100"></label>
+            <label>Start pressure (psi) <input type="number" name="startPsi" min="500" step="50"></label>
+            <label>Reserve (psi) <input type="number" name="reservePsi" min="0" step="50"></label>
+            <label>SAC (cu ft/min) <input type="number" name="sacCuftMin" min="0.2" step="0.05"></label>
+          </div>
+        </form>
+        <div>
+          <div id="plan-results" class="card"></div>
+          <div class="card">
+            <label>Plan name <input type="text" id="plan-name" placeholder="e.g. Breakers north ledge"></label>
+            <button id="btn-save-plan" class="btn">Save plan</button>
+            <span id="save-msg" class="msg"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Saved plans -->
+    <section id="tab-plans" class="tab-panel hidden">
+      <div class="card"><div id="plans-list"></div></div>
+    </section>
+
+    <footer class="disclaimer">
+      For planning only. Forecasts and table limits can be wrong. Dive within your training, follow your computer, fly a dive flag and check local conditions before entering the water.
+      Data: NOAA CO-OPS, NOAA NWS, Open-Meteo, OpenStreetMap.
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+# SoFlo DPV Dive Planner
+
+A free, static web app for planning scooter (DPV) beach dives in South Florida.
+
+- **Conditions:** live NOAA tide predictions, Open-Meteo wind, seas, swell, water temperature and ocean current, NWS alerts, and a Good / Fair / Poor call for your entry time.
+- **Dive plan:** turn-point distance and time from scooter speed, burn time, battery reserve, current, depth and gas. It also tells you whether you could kick home if the scooter dies at the turn.
+- **Accounts:** email and password logins through Supabase. Sign-up only works with an invite link you share, or you add people yourself. Visitors do not need a Claude account.
+- **Saved plans:** each user's plans are private to them.
+
+Everything runs on free tiers: GitHub Pages (hosting), Supabase Free (logins and database), and keyless public data APIs.
+
+With `js/config.js` left empty the site runs in **demo mode**: no login, plans saved in the browser only. That's handy for trying it before Supabase is set up.
+
+## Setup (about 20 minutes)
+
+### 1. Supabase (logins and saved plans)
+1. Sign up at https://supabase.com and create a new project on the **Free** plan. Pick the US East region.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, and click **Run**.
+   It creates the plans table, the invite-code table, the rule that blocks sign-ups without a valid code, and a first code, `reef-crew`.
+3. **Authentication → Sign In / Providers → Email**: keep Email enabled and **Confirm email** turned on.
+4. **Authentication → URL Configuration**: set **Site URL** to your site address, for example `https://dive.patrickmkiel.com`, and add the same address under **Redirect URLs**.
+5. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key** into `js/config.js`. The anon key is meant to be public; row-level security keeps each user's data private.
+
+### 2. GitHub Pages (hosting)
+1. Push this folder to a GitHub repo.
+2. Repo **Settings → Pages**: Source = *Deploy from a branch*, Branch = `main`, folder = `/ (root)`.
+
+### 3. Your domain
+1. At your domain registrar, add a **CNAME** record: name `dive`, value `<your-github-username>.github.io`.
+2. Back in **Settings → Pages → Custom domain**, enter `dive.yourdomain.com`, save, and tick **Enforce HTTPS** once it's offered.
+
+## Giving people access
+- **Invite link:** share `https://dive.yourdomain.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
+- **Add someone yourself:** Supabase **Authentication → Users → Add user → Create new user**, tick *Auto Confirm User*, and send them the password. Or use **Invite user** and they'll get an email to set a password.
+- **More codes** (SQL Editor):
+  ```sql
+  insert into invite_codes (code, label, max_uses, expires_at)
+  values ('blue-heron-2027', 'Club members', 50, now() + interval '30 days');
+  ```
+- **Turn a code off:** `update invite_codes set max_uses = uses where code = 'reef-crew';`
+
+## Free tier limits worth knowing
+- Supabase pauses free projects after about a week with no activity. Log in to the dashboard and click Restore if that happens. Normal use of the site keeps it awake.
+- Supabase's built-in email sender only allows a few emails per hour. That's fine for a small group. For more, add your own SMTP (for example a free Resend or Brevo account) under Authentication → Emails.
+- Open-Meteo is free for non-commercial use. If you ever charge for the site, switch to their paid API plan.
+
+## Files
+- `index.html`, `css/style.css`: the page
+- `js/app.js`: UI wiring
+- `js/data.js`: NOAA, Open-Meteo and NWS feeds, plus the conditions rating
+- `js/planner.js`: DPV, gas and no-deco math (pure functions)
+- `js/sites.js`: dive sites (approximate coordinates; edit freely)
+- `js/store.js`: Supabase auth and saved plans, with a localStorage fallback
+- `supabase/schema.sql`: database setup
+
+## Disclaimer
+For planning only. Forecast models, especially ocean current, can be wrong near shore. Dive within your training, follow your computer, fly a dive flag and check conditions on site.
