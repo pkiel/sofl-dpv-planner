@@ -2,6 +2,7 @@ import { SITES, customSite } from "./sites.js";
 import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, rateConditions } from "./data.js";
 import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
+import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
@@ -24,8 +25,20 @@ function authPane(name) {
 }
 function authMsg(text, ok = false) { $("#auth-msg").textContent = text; $("#auth-msg").className = ok ? "msg ok" : "msg"; }
 
+let sceneDrawn = false;
 function showAuth(pane) {
-  show($("#app-view"), false); show($("#user-box"), false); show($("#auth-view"), true);
+  document.body.classList.add("auth-mode");
+  show($("#app-view"), false); show($("#user-box"), false);
+  const scene = $("#auth-view");
+  scene.classList.remove("launch", "fade-out");
+  show(scene, true);
+  if (!sceneDrawn) {
+    sceneDrawn = true;
+    $("#diver").innerHTML = DIVER_SVG;
+    const canvas = $("#seafloor");
+    drawSeafloor(canvas);
+    let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => drawSeafloor(canvas), 200); });
+  }
   authPane(pane);
 }
 async function enterApp(user) {
@@ -40,14 +53,18 @@ async function enterApp(user) {
   showApp(user);
 }
 
-function showApp(user) {
-  show($("#auth-view"), false); show($("#app-view"), true); show($("#user-box"), true);
+async function showApp(user) {
+  const scene = $("#auth-view");
+  if (!scene.classList.contains("hidden")) await playExit(scene);
+  document.body.classList.remove("auth-mode");
+  show(scene, false); show($("#app-view"), true); show($("#user-box"), true);
   $("#user-email").textContent = user.user_metadata?.display_name || user.email;
   if (!state.appStarted) { state.appStarted = true; startApp(); }
 }
 
 function wireAuth() {
-  $("#link-forgot").onclick = e => { e.preventDefault(); authPane("forgot"); };
+  $("#foot-forgot").onclick = e => { e.preventDefault(); authPane("forgot"); };
+  $("#foot-invite").onclick = e => { e.preventDefault(); authPane("signup"); };
   $("#link-back").onclick = e => { e.preventDefault(); authPane("signin"); };
   $("#link-to-signin").onclick = e => { e.preventDefault(); authPane("signin"); };
   $("#btn-signout").onclick = async () => { await store.signOut(); if (store.demoMode) location.reload(); };

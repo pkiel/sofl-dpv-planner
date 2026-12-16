@@ -27,9 +27,6 @@ input, select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--lin
 .btn.ghost { background: transparent; color: inherit; border: 1px solid currentColor; }
 .btn.small { padding: .3rem .7rem; font-size: .85rem; }
 .btn.danger { background: var(--poor); }
-.auth { display: flex; justify-content: center; padding-top: 3rem; }
-.auth-card { width: 100%; max-width: 400px; }
-.auth-card form { display: flex; flex-direction: column; gap: .75rem; }
 .msg { font-size: .9rem; color: var(--poor); }
 .msg.ok { color: var(--good); }
 .tabs { display: flex; gap: .25rem; margin-bottom: 1rem; }
@@ -66,3 +63,57 @@ tr.sel td { background: #e6f3f7; font-weight: 600; }
 .btn.google { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; background: #fff; color: var(--ink); border: 1px solid var(--line); }
 .or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; margin: .9rem 0; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* ===== Login scene ===== */
+body.auth-mode { overflow: hidden; }
+body.auth-mode .topbar, body.auth-mode .banner { display: none; }
+.scene { position: fixed; inset: 0; max-width: none; padding: 0; display: grid; place-items: center; background: #eef2f4; overflow: hidden; transition: opacity .4s ease; }
+.scene.fade-out { opacity: 0; }
+#seafloor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.caustics { position: absolute; inset: -20%; pointer-events: none; opacity: .35; mix-blend-mode: soft-light;
+  background:
+    radial-gradient(ellipse 40% 12% at 30% 20%, rgba(255,255,255,.9), transparent 70%),
+    radial-gradient(ellipse 30% 10% at 70% 60%, rgba(255,255,255,.8), transparent 70%),
+    radial-gradient(ellipse 35% 9% at 45% 85%, rgba(255,255,255,.7), transparent 70%);
+  animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(4%, 3%) rotate(2deg); } }
+.diver { position: absolute; left: 3vw; top: 5vh; width: min(38vw, 540px); z-index: 1; animation: cruise 6s ease-in-out infinite; will-change: transform; }
+.diver svg { width: 100%; height: auto; display: block; }
+@keyframes cruise { 0%, 100% { transform: translate(0, 0) rotate(-2deg); } 50% { transform: translate(1.5vw, 1.2vh) rotate(1deg); } }
+.prop-wash path { stroke-dasharray: 18 14; animation: wash .5s linear infinite; }
+@keyframes wash { to { stroke-dashoffset: -32; } }
+.bubbles i { position: absolute; left: calc(3vw + min(38vw, 540px) * .74); top: calc(5vh + min(38vw, 540px) * .16); width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9); background: rgba(255,255,255,.25); animation: rise 4s ease-in infinite; opacity: 0; z-index: 1; }
+.bubbles i:nth-child(2) { animation-delay: .7s; width: 5px; height: 5px; }
+.bubbles i:nth-child(3) { animation-delay: 1.4s; width: 10px; height: 10px; }
+.bubbles i:nth-child(4) { animation-delay: 2.1s; width: 6px; height: 6px; }
+.bubbles i:nth-child(5) { animation-delay: 2.8s; }
+.bubbles i:nth-child(6) { animation-delay: 3.4s; width: 4px; height: 4px; }
+@keyframes rise { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-30px, -12vh); } }
+
+.auth-card { position: relative; z-index: 2; width: min(92vw, 400px); padding: 2rem 2.2rem 1.4rem; border-radius: 18px; background: rgba(255,255,255,.88); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 20px 60px rgba(20,35,50,.22); text-align: center; transition: transform .5s ease, opacity .4s ease; }
+.auth-card h1 { font-size: 1.05rem; font-weight: 600; margin: .2rem 0 .8rem; }
+.auth-card form { display: flex; flex-direction: column; gap: .9rem; text-align: center; }
+.auth-card label { color: #3d4b57; font-size: .9rem; align-items: stretch; }
+.auth-card input { text-align: center; background: #f6f8fa; border-color: #d9e0e6; padding: .7rem; border-radius: 10px; }
+.auth-card .btn:not(.google) { background: #263a4b; padding: .75rem; border-radius: 10px; }
+.auth-card .btn.google { border-radius: 10px; padding: .65rem; }
+.auth-card p { text-align: center; }
+.brand-block { margin-bottom: 1.3rem; }
+.brand-title { font-weight: 700; letter-spacing: .14em; color: #263a4b; font-size: 1.05rem; }
+.brand-sub { font-size: .7rem; letter-spacing: .22em; color: #6b7a86; margin-top: .3rem; font-weight: 600; }
+.auth-foot { display: flex; justify-content: space-between; border-top: 1px solid #e3e8ec; margin-top: 1.1rem; padding-top: .9rem; font-size: .85rem; }
+.auth-foot a { color: #263a4b; text-decoration: none; }
+.auth-foot a:hover { text-decoration: underline; }
+
+/* Exit: card sinks away, diver punches it off screen */
+.scene.launch .auth-card { opacity: 0; transform: translateY(24px) scale(.96); }
+.scene.launch .diver { animation: launch 1.3s cubic-bezier(.55,0,.75,.35) forwards; }
+.scene.launch .bubbles { opacity: 0; transition: opacity .3s; }
+@keyframes launch {
+  0% { transform: translate(0,0) rotate(-2deg); }
+  18% { transform: translate(-3vw, .5vh) rotate(-4deg); }
+  100% { transform: translate(115vw, -6vh) rotate(-8deg); }
+}
+.scene.launch .prop-wash path { animation-duration: .15s; }
+@media (prefers-reduced-motion: reduce) { .diver, .caustics, .bubbles i, .prop-wash path { animation: none !important; } }
+@media (max-width: 700px) { .diver { width: 80vw; top: 3vh; left: 2vw; } .bubbles { display: none; } }
