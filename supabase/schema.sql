@@ -243,3 +243,26 @@ drop policy if exists "own settings" on public.user_settings;
 create policy "own settings" on public.user_settings for all
   using (auth.uid() = user_id and public.is_member())
   with check (auth.uid() = user_id and public.is_member());
+
+-- 10) Parking spots the crew adds with "Park here" (metered street parking, beach accesses...).
+--     Every member can see them; only the person who added a spot can change or delete it.
+create table if not exists public.parking_spots (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  lat         double precision not null check (lat between 24 and 28),
+  lon         double precision not null check (lon between -82 and -79),
+  name        text not null check (length(name) between 1 and 120),
+  notes       text check (length(notes) <= 500),
+  created_at  timestamptz not null default now()
+);
+create index if not exists parking_spots_latlon on public.parking_spots (lat, lon);
+alter table public.parking_spots enable row level security;
+grant select, insert, update, delete on public.parking_spots to authenticated;
+drop policy if exists "crew spots: read" on public.parking_spots;
+drop policy if exists "crew spots: add" on public.parking_spots;
+drop policy if exists "crew spots: change own" on public.parking_spots;
+drop policy if exists "crew spots: delete own" on public.parking_spots;
+create policy "crew spots: read" on public.parking_spots for select using (public.is_member());
+create policy "crew spots: add" on public.parking_spots for insert with check (auth.uid() = user_id and public.is_member());
+create policy "crew spots: change own" on public.parking_spots for update using (auth.uid() = user_id and public.is_member());
+create policy "crew spots: delete own" on public.parking_spots for delete using (auth.uid() = user_id and public.is_member());

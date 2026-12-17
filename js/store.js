@@ -187,3 +187,37 @@ export async function redeemInvite(code) {
   if (error) throw new Error(friendly(error));
   if (!data) throw new Error("That invite code is invalid, expired or used up. Ask Patrick for a new link.");
 }
+
+// ---- Crew parking spots (shared with every member) ----
+const LS_SPOTS = "dpv_parking_spots_v1";
+const deg = 0.03; // about 2 miles
+
+export async function listSpots(lat, lon) {
+  if (demoMode) return JSON.parse(localStorage.getItem(LS_SPOTS) || "[]").map(s => ({ ...s, mine: true }));
+  const me = (await currentUser())?.id;
+  const { data, error } = await sb.from("parking_spots").select("id,user_id,lat,lon,name,notes")
+    .gte("lat", lat - deg).lte("lat", lat + deg).gte("lon", lon - deg).lte("lon", lon + deg).limit(200);
+  if (error) throw new Error(friendlyDb(error));
+  return data.map(s => ({ ...s, mine: s.user_id === me }));
+}
+
+export async function addSpot({ lat, lon, name }) {
+  if (demoMode) {
+    const all = JSON.parse(localStorage.getItem(LS_SPOTS) || "[]");
+    const spot = { id: crypto.randomUUID(), lat, lon, name };
+    localStorage.setItem(LS_SPOTS, JSON.stringify([...all, spot]));
+    return { ...spot, mine: true };
+  }
+  const { data, error } = await sb.from("parking_spots").insert({ lat, lon, name }).select("id,user_id,lat,lon,name").single();
+  if (error) throw new Error(friendlyDb(error));
+  return { ...data, mine: true };
+}
+
+export async function deleteSpot(id) {
+  if (demoMode) {
+    localStorage.setItem(LS_SPOTS, JSON.stringify(JSON.parse(localStorage.getItem(LS_SPOTS) || "[]").filter(s => s.id !== id)));
+    return;
+  }
+  const { error } = await sb.from("parking_spots").delete().eq("id", id);
+  if (error) throw new Error(friendlyDb(error));
+}

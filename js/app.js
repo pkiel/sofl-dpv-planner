@@ -855,15 +855,27 @@ function applyFocus(pois) {
 const parking = { key: "", lots: [], selected: null, extra: null, walk: null, custom: [] };
 
 // A parking spot the diver knows about that OpenStreetMap doesn't have (e.g. metered street parking).
-function addCustomParking(p) {
-  const name = prompt("Name this parking spot", "Street parking");
+// Spots are shared with the whole crew; if the shared table isn't set up yet, the spot is kept
+// with this plan only.
+async function addCustomParking(p) {
+  const name = prompt("Name this parking spot (the whole crew will see it)", "Metered street parking");
   if (name === null) return;
-  const lot = { lat: p[0], lon: p[1], name: name.trim() || "My parking spot", custom: true };
-  parking.custom.push(lot);
+  const lot = { lat: p[0], lon: p[1], name: name.trim() || "Parking spot" };
+  let shared = true;
+  try { Object.assign(lot, await store.addSpot(lot), { crew: true }); }
+  catch (err) { console.warn("Shared spot not saved", err); shared = false; lot.custom = true; parking.custom.push(lot); }
   parking.selected = pkey(p);
   parking.key = "";
   refreshParking();
-  flash(`Added ${lot.name}. It's saved with this plan.`);
+  flash(shared ? `Added ${lot.name} for the whole crew.` : `Added ${lot.name} to this plan (shared spots aren't set up yet).`);
+}
+
+async function removeCrewSpot(lot) {
+  if (!confirm(`Remove "${lot.name}" for everyone?`)) return;
+  try { await store.deleteSpot(lot.id); } catch (err) { return flash(err.message); }
+  if (parking.selected === pkey([lot.lat, lot.lon])) parking.selected = null;
+  parking.key = "";
+  refreshParking();
 }
 
 function refreshParking() {
@@ -890,7 +902,11 @@ async function loadParking(entry, key) {
   // Keep a lot chosen from Suggested entries even if it is just outside the search radius.
   if (parking.extra && !lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) lots.unshift({ ...parking.extra, distanceFt: distanceFt(entry, [parking.extra.lat, parking.extra.lon]) });
   parking.extra = null;
-  const mine = parking.custom.filter(c => distanceFt(entry, [c.lat, c.lon]) < 2 * 5280).map(c => ({ ...c, distanceFt: distanceFt(entry, [c.lat, c.lon]) }));
+  const crew = await store.listSpots(entry[0], entry[1]).catch(() => []);
+  if (parking.key !== key) return;
+  const near = l => distanceFt(entry, [l.lat, l.lon]) < 2 * 5280;
+  const mine = [...crew.map(c => ({ ...c, crew: true })), ...parking.custom].filter(near)
+    .map(c => ({ ...c, distanceFt: distanceFt(entry, [c.lat, c.lon]) })).sort((a, b) => a.distanceFt - b.distanceFt).slice(0, 4);
   lots = [...mine, ...lots];
   parking.lots = lots;
   if (!lots.some(l => pkey([l.lat, l.lon]) === parking.selected)) parking.selected = null;
@@ -905,17 +921,31 @@ function renderParking() {
   }).bindTooltip(`${p.name} · ${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd to entry`).on("click", () => selectLot(i)).addTo(parkingLayer));
   el.innerHTML = (lots.length ? `<ul class="parking-list">` + lots.map((p, i) => {
     const sel = pkey([p.lat, p.lon]) === parking.selected;
-    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong>${p.custom ? ` <span class="pill">yours</span>` : p.source ? ` <span class="pill" title="${esc(p.source)}">city data</span>` : ""}<br>
+    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong>${p.crew ? ` <span class="pill best">crew</span>` : p.custom ? ` <span class="pill">this plan</span>` : p.source ? ` <span class="pill" title="${esc(p.source)}">city data</span>` : ""}<br>
       <span class="muted small">${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
       <div class="actions">
         ${sel ? `<a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions ↗</a>` : `<button class="btn small" data-sel="${i}">Select</button>`}
         <button class="btn small ghost" data-sv="${i}">Street View</button>
+        ${p.crew && p.mine ? `<button class="icon-x" data-rm="${i}" title="Remove this spot for everyone" aria-label="Remove spot">×</button>` : ""}
       </div></li>`;
   }).join("") + `</ul>` : `<p class="muted">No public parking mapped within half a mile of your entry.</p>`) +
-    `<p class="muted small">Missing a spot, like metered street parking? Tap the map where you park and choose <strong>Park here</strong>.</p>`;
+    `<p class="muted small">Missing a spot, like metered street parking? Tap the map where you park and choose <strong>Park here</strong>. Your crew will see it too.</p>` +
+    googleParkingPanel(entry);
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => removeCrewSpot(lots[+b.dataset.rm]));
   el.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => selectLot(+b.dataset.sel));
   el.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => showStreetView(lots[+b.dataset.sv]));
   drawWalk();
+}
+
+// Google's parking data may only be shown on a Google map, so it lives in its own small embedded
+// map (Maps Embed API, free) next to our list. Without a key, a link opens it in Google Maps.
+function googleParkingPanel(entry) {
+  const [lat, lon] = entry.map(v => v.toFixed(5));
+  if (!GOOGLE_MAPS_EMBED_KEY) return `<p class="small"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/parking/@${lat},${lon},17z">See parking near your entry on Google Maps ↗</a></p>`;
+  return `<div class="sub-title">Parking on Google Maps <span class="muted">near your entry</span></div>
+    <iframe class="sv gpark" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src="https://www.google.com/maps/embed/v1/search?key=${encodeURIComponent(GOOGLE_MAPS_EMBED_KEY)}&q=parking&center=${lat},${lon}&zoom=17"></iframe>
+    <p class="muted small">Found a spot there? Tap it on our map and choose <strong>Park here</strong> to add it for the crew.</p>`;
 }
 
 function selectLot(i) {

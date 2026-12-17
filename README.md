@@ -101,3 +101,6 @@ Parking lots and the ocean shoreline for Miami Beach to Jupiter are saved in `da
 Official city parking (Fort Lauderdale on-street zones and lots, Delray Beach lots, Miami Beach garages and lots)
 is in `data/parking_city.json`, built by `python3 scripts/build_city_parking.py`. ParkMobile and PayByPhone have
 no public API, so city GIS data is the source for metered zones.
+
+Crew parking spots: "Park here" saves to the `parking_spots` table (section 10 of `supabase/schema.sql`), visible to
+every member. The Google parking panel in Getting there uses the same Maps Embed key as Street View.

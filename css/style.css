@@ -375,3 +375,5 @@ li.ret .leg-n { background: var(--muted); }
 #plan-form input[readonly] { color: var(--muted); }
 .reserve-box { border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; }
 .reserve-box .big { font-size: 1.2rem; }
+
+.gpark { height: 260px; }
