@@ -57,6 +57,7 @@ export function cylinderLabel(p) {
 export const DEFAULT_PLAN = {
   rig: "oc",              // "oc" open circuit, "ccr" rebreather (cylinder and gas are then the bailout)
   depthFt: 30,
+  plannedOutYd: 500,      // farthest point from shore when no route is drawn
   dpvSpeedFtMin: 175,     // about 2 mph cruise
   burnTimeMin: 60,        // run time at that speed
   batteryReservePct: 33,  // thirds: 1/3 out, 1/3 back, 1/3 to tow a buddy
@@ -241,4 +242,51 @@ export function planDive(input) {
     totalRuntimeMin: scooterMin + ascentMin + stopMin,
     warnings
   };
+}
+
+// ---- What a planned dive needs, compared with what you carry ----
+// `shape` describes the dive: farthest point from shore (outFt), minutes to get there (outMin),
+// total scooting minutes (totalMin) and max depth (depthFt). Nothing here limits the plan; it
+// reports needs and shortfalls.
+export function manualShape(input) {
+  const p = { ...DEFAULT_PLAN, ...input };
+  const c = p.currentKn * FT_PER_MIN_PER_KNOT;
+  const g = groundSpeeds(p.dpvSpeedFtMin, c, p.currentMode);
+  const outFt = p.plannedOutYd * 3;
+  const ok = g.out > 0 && g.back > 0;
+  return { source: "manual", outFt, depthFt: p.depthFt,
+    outMin: ok ? outFt / g.out : Infinity, totalMin: ok ? outFt / g.out + outFt / g.back : Infinity };
+}
+
+export function requirements(input, shape) {
+  const p = { ...DEFAULT_PLAN, ...input, depthFt: Math.round(shape.depthFt) };
+  const ccr = p.rig === "ccr";
+  const ataD = ata(p.depthFt);
+  const pool = gasPool(p);
+  const warnings = [];
+  const battery = { needMin: shape.totalMin, usableMin: p.burnTimeMin * (1 - p.batteryReservePct / 100), burnMin: p.burnTimeMin };
+  battery.ok = battery.needMin <= battery.usableMin;
+  if (!isFinite(shape.totalMin)) warnings.push({ level: "danger", text: "The current is as fast as or faster than your scooter on part of this dive. You may not make it back." });
+  else if (!battery.ok) warnings.push({ level: battery.needMin > p.burnTimeMin ? "danger" : "warn", text: `Battery: the dive needs ${Math.round(battery.needMin)} min of scooting. You have ${Math.round(battery.usableMin)} min before your ${p.batteryReservePct}% reserve (${p.burnTimeMin} min burn).` });
+
+  const resFar = reserveAt(p, shape.outFt), resEnd = reserveAt(p, 0);
+  if (!isFinite(resFar.cuft)) warnings.push({ level: "danger", text: `The current is faster than a ${p.towSpeedFtMin} ft/min ${ccr ? "ride" : "tow"} home.` });
+  const mod = maxOperatingDepth(p.o2Pct / 100);
+  if (p.depthFt > mod) warnings.push({ level: "danger", text: `${p.depthFt} ft is deeper than the ${Math.floor(mod)} ft MOD for ${ccr ? "your bailout gas" : `${p.o2Pct}% O2`} at 1.4 ppO2.` });
+
+  let gas;
+  if (ccr) {
+    gas = { needCuft: resFar.cuft, haveCuft: pool.total, reserve: resFar };
+  } else {
+    const use = p.sacCuftMin * ataD;                 // cu ft/min at max depth
+    const toFar = use * shape.outMin, dive = use * shape.totalMin;
+    const needCuft = Math.max(toFar + resFar.cuft, dive + resEnd.cuft);
+    gas = { needCuft, haveCuft: pool.total, usePerMin: use, toFarCuft: toFar, diveCuft: dive,
+      atFarCuft: pool.total - toFar, minGasFar: resFar.cuft, endCuft: pool.total - dive, endReserve: resEnd.cuft, reserve: resFar };
+  }
+  gas.shortCuft = Math.max(0, gas.needCuft - gas.haveCuft);
+  gas.ok = gas.shortCuft === 0 && isFinite(gas.needCuft);
+  gas.extraStages = gas.ok || !isFinite(gas.needCuft) ? 0 : Math.ceil(gas.shortCuft / pool.perStage);
+  if (!gas.ok && isFinite(gas.needCuft)) warnings.push({ level: "danger", text: `${ccr ? "Bailout" : "Gas"}: this dive needs ${Math.round(gas.needCuft)} cu ft and you carry ${Math.round(gas.haveCuft)}. You're ${Math.round(gas.shortCuft)} cu ft short, about ${gas.extraStages} more ${pool.stageName} stage${gas.extraStages > 1 ? "s" : ""} at ${p.stageStartPsi} psi.` });
+  return { ccr, shape, battery, gas, pool, warnings };
 }
