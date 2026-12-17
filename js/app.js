@@ -1208,6 +1208,7 @@ function renderPlan() {
 // Everything about the plan on screen, in the shape it is saved in.
 function currentPlanRecord() {
   const name = $("#plan-name").value.trim() || `${state.site.name} ${$("#dive-date").value}`;
+  renderPlan(); // read the Gear tab as it is right now, not as of the last redraw
   const { inputs, results } = state.lastPlan;
   const w = hourAt("weather"), m = hourAt("marine");
   const r = route.legsInfo;
@@ -1406,7 +1407,8 @@ function ensureGasOption(o2) {
 async function loadDefaults() {
   try {
     const s = await store.loadSettings();
-    if (!s) return;
+    // A plan opened while the defaults were loading keeps its own gear.
+    if (!s || state.planOpened) return;
     if (s.plan) {
       ensureGasOption(s.plan.o2Pct);
       const picked = Object.fromEntries(DEFAULT_KEYS.filter(k => s.plan[k] != null).map(k => [k, s.plan[k]]));
@@ -1441,8 +1443,11 @@ function openPlan(p) {
   $("#plan-name").value = p.name;
   setOpenPlan(p);
   if (p.shared) flash(`Opened ${p.owner_name}'s plan. Saving makes your own copy.`);
-  const { route: rt, ...inputs } = p.inputs || {};
+  const { route: rt, diver, ...inputs } = p.inputs || {};
+  state.planOpened = true;
+  ensureGasOption(inputs.o2Pct);
   setPlanInputs(inputs);
+  if (diver) setProfile(diver);
   selectSite(site);
   if (rt?.points?.length) {
     route.points = rt.points;
