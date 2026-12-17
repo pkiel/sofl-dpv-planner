@@ -1163,11 +1163,11 @@ function renderPlan() {
       : `reserve ${fmt(rf.psi)} psi there`}</td></tr>`;
   }
   const scen = ccr
-    ? `Bail out at ${fmt(p.depthFt)} ft at the turn, ${fmt(p.problemMin)} min to sort it out, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), ride home at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current), then ascend. One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
+    ? `Bail out at ${fmt(p.depthFt)} ft at the turn, ${fmt(p.problemMin)} min to sort it out, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), ride home at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current) to shore. One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
     : res.kind === "gue"
-      ? `GUE minimum gas, sized for the farthest point from shore: ${fmt(p.problemMin)} min solving the problem at ${fmt(p.depthFt)} ft, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), your buddy's scooter tows you home there at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current), then a GUE ascent (30 ft/min to half depth, then 10 ft/min). Two divers on your gas at ${fmt(p.stressSacCuftMin, 2)} cu ft/min each.`
+      ? `Min gas, sized for the farthest point from shore: ${fmt(p.problemMin)} min solving the problem at ${fmt(p.depthFt)} ft, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), then your buddy's scooter tows you to shore there at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current). Two divers on your gas at ${fmt(p.stressSacCuftMin, 2)} cu ft/min each.`
       : `Fixed ${fmt(p.reservePsi)} psi reserve.`;
-  $("#reserve-sub").textContent = ccr ? "rebreather bailout" : res.kind === "gue" ? "GUE minimum gas" : "";
+  $("#reserve-sub").textContent = ccr ? "rebreather bailout" : res.kind === "gue" ? "min gas" : "";
   $("#reserve-hint").textContent = scen;
 
   $("#plan-results").innerHTML = `
