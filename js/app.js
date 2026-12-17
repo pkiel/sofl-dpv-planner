@@ -10,12 +10,14 @@ import { canParkAt, findParking, directionsUrl, streetViewUrl, streetViewEmbed }
 import { INTERESTS, parseRequest, suggestDives } from "./suggest.js";
 import { suggestEntries } from "./entry.js";
 import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
+import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, DEFAULT_PREFS } from "./forecast.js";
 import { sheetHTML } from "./plansheet.js";
 import { wireProfile, setProfile, getProfile, DEFAULT_KEYS } from "./profile.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
-const inviteParam = new URLSearchParams(location.search).get("invite");
+const urlParams = new URLSearchParams(location.search);
+const inviteParam = urlParams.get("invite");
 const shareParam = new URLSearchParams(location.search).get("share");
 
 const $ = s => document.querySelector(s);
@@ -181,7 +183,8 @@ function startApp() {
 
   $("#btn-refresh").onclick = loadConditions;
   $("#dive-time").onchange = () => { renderConditions(); renderRoute(); };
-  $("#dive-date").onchange = loadConditions;
+  $("#dive-date").onchange = () => { loadConditions(); renderWeek(); };
+  wireAlerts();
 
   // Gas & battery planner
   const form = $("#plan-form");
@@ -222,7 +225,7 @@ function startApp() {
   wireSearchBox($("#search"), $("#search-results"), it => it.go());
   wireSearchBox($("#stop-search"), $("#stop-results"), it => { if (it.p) addToRoute(it.p, it.name); $("#stop-search").value = ""; });
   buildSearchIndex();
-  selectSite(SITES[0]);
+  openDeepLink() || selectSite(SITES[0]);
   renderPlan();
   refreshPlans();
 }
@@ -251,6 +254,7 @@ function selectSite(site, { keepRoute = false } = {}) {
     `<a target="_blank" rel="noopener" href="https://www.ndbc.noaa.gov/station_page.php?station=${site.buoy}">Live buoy ${site.buoy.toUpperCase()}</a> · ` +
     `<a target="_blank" rel="noopener" href="https://forecast.weather.gov/MapClick.php?lat=${site.lat}&lon=${site.lon}">NWS forecast</a>`;
   loadConditions();
+  loadWeekStrip();
 }
 
 // ---------- Map clicks ----------
@@ -1002,6 +1006,128 @@ function planSuggestion(s) {
   redrawRoute();
   fitRoute();
   switchTab("route");
+}
+
+// Links from alert emails: ?site=breakers&date=2026-12-20&time=09:00 opens that day's conditions; ?alerts opens the alert settings.
+function openDeepLink() {
+  const site = SITES.find(s => s.id === urlParams.get("site"));
+  const date = urlParams.get("date"), time = urlParams.get("time");
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= $("#dive-date").min && date <= $("#dive-date").max) $("#dive-date").value = date;
+  if (time && /^\d{2}:\d{2}$/.test(time)) $("#dive-time").value = time;
+  if (urlParams.has("alerts")) setTimeout(openAlerts, 300);
+  if (urlParams.has("site") || urlParams.has("alerts")) history.replaceState(null, "", location.pathname);
+  if (!site) return false;
+  $("#site-select").value = site.id;
+  selectSite(site);
+  switchTab("conditions");
+  return true;
+}
+
+// ---------- Best days to dive (7-day windows) ----------
+const weekCache = new Map(); // site key -> { at, week }
+function windowPrefs() {
+  const a = state.alerts;
+  return a ? { minLevel: a.min_level, earliest: a.earliest_hour, latest: a.latest_hour, minHours: a.min_hours, days: a.dive_days } : DEFAULT_PREFS;
+}
+async function loadWeekStrip() {
+  const site = state.site;
+  const key = `${site.id}:${site.lat.toFixed(3)},${site.lon.toFixed(3)}`;
+  $("#week-site").textContent = `at ${site.name}`;
+  let hit = weekCache.get(key);
+  if (!hit || Date.now() - hit.at > 30 * 60e3) {
+    $("#week").innerHTML = `<span class="muted small">Loading the 7-day forecast…</span>`;
+    $("#week-detail").textContent = "";
+    try { hit = { at: Date.now(), week: await loadWeek(site) }; weekCache.set(key, hit); }
+    catch (err) { if (state.site === site) $("#week").innerHTML = `<div class="alert">Couldn't load the 7-day forecast (${esc(err.message)})</div>`; return; }
+  }
+  if (state.site !== site) return;
+  state.week = hit.week;
+  renderWeek();
+}
+function renderWeek() {
+  if (!state.week) return;
+  const prefs = windowPrefs();
+  const days = diveWindows(state.week, state.site, prefs);
+  const sel = $("#dive-date").value;
+  $("#week").innerHTML = days.map((d, i) => {
+    const [wd, md] = dayLabel(d.date).split(", ");
+    const t = d.window && d.score >= 0 && d.score < 2 ? hourLabel(d.window.start) : "";
+    return `<button class="wday${d.date === sel ? " sel" : ""}${d.allowedDay ? "" : " off"}" data-i="${i}" title="${esc(d.level)}: ${esc(windowSummary(d, state.site))}">
+      <span class="d">${esc(wd)}</span><span class="n">${esc(md.split(" ")[1])}</span><span class="dot ${d.level}"></span><span class="t">${t || "&nbsp;"}</span></button>`;
+  }).join("");
+  $$("#week .wday").forEach(b => b.onclick = () => pickWeekDay(days[+b.dataset.i]));
+  const cur = days.find(d => d.date === sel);
+  const good = days.filter(d => d.ok && d.allowedDay);
+  let html = cur
+    ? `<strong>${esc(dayLabel(cur.date))}: ${esc(cur.level)}.</strong> ${esc(windowSummary(cur, state.site))}.${cur.window && cur.score > 0 ? ` ${esc(cur.window.reasons.join("; "))}.` : ""}`
+    : "";
+  if (good.length && !(cur && cur.ok)) html += ` Best bet: <strong>${esc(dayLabel(good[0].date))}</strong>, ${esc(windowSummary(good[0], state.site))}.`;
+  if (!good.length) html += ` <span class="muted">No ${prefs.minLevel === "Fair" ? "Good or Fair" : "Good"} window this week on your dive days.</span>`;
+  if (state.week.errors?.length) html += ` <span class="muted">(Missing ${esc(state.week.errors.join(", "))})</span>`;
+  $("#week-detail").innerHTML = html;
+}
+function pickWeekDay(d) {
+  $("#dive-date").value = d.date;
+  if (d.window) $("#dive-time").value = `${String(Math.floor(d.window.start)).padStart(2, "0")}:00`;
+  loadConditions();
+  renderWeek();
+}
+
+// ---------- Email alerts ----------
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+async function wireAlerts() {
+  const f = $("#alerts-form");
+  $("#alerts-sites").innerHTML = SITES.map(s => `<label class="chip"><input type="checkbox" name="site" value="${s.id}"> ${esc(s.name.replace(/ \(.*\)$/, ""))}</label>`).join("");
+  $("#alerts-days").innerHTML = WEEKDAYS.map((d, i) => `<label class="chip"><input type="checkbox" name="day" value="${i}"> ${d.slice(0, 3)}</label>`).join("");
+  const hours = Array.from({ length: 15 }, (_, i) => i + 5).map(h => `<option value="${h}">${hourLabel(h)}</option>`).join("");
+  f.earliest_hour.innerHTML = f.latest_hour.innerHTML = hours;
+  f.weekly_day.innerHTML = WEEKDAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
+  f.daily.onchange = () => { f.only_new.disabled = !f.daily.checked; };
+  $("#btn-alerts").onclick = openAlerts;
+  f.onsubmit = saveAlertsForm;
+  try { state.alerts = await store.loadAlerts(); if (state.alerts) renderWeek(); } catch { /* table not set up yet; saving explains */ }
+}
+async function openAlerts() {
+  const f = $("#alerts-form");
+  const me = await store.currentUser();
+  const a = state.alerts || {
+    enabled: true, email: me?.demo ? "" : me?.email || "", sites: [state.site?.id].filter(id => SITES.some(s => s.id === id)),
+    min_level: "Good", min_hours: 2, earliest_hour: 7, latest_hour: 16, dive_days: [0, 1, 2, 3, 4, 5, 6],
+    daily: true, only_new: true, weekly: false, weekly_day: 4
+  };
+  f.enabled.checked = a.enabled; f.email.value = a.email || "";
+  $$("#alerts-form [name=site]").forEach(c => c.checked = a.sites.includes(c.value));
+  $$("#alerts-form [name=day]").forEach(c => c.checked = a.dive_days.includes(+c.value));
+  for (const k of ["min_level", "min_hours", "earliest_hour", "latest_hour", "weekly_day"]) f[k].value = String(a[k]);
+  f.daily.checked = a.daily; f.only_new.checked = a.only_new; f.only_new.disabled = !a.daily; f.weekly.checked = a.weekly;
+  const msg = $("#alerts-msg");
+  msg.textContent = store.demoMode ? "Demo mode: settings stay in this browser and no emails are sent." : "";
+  msg.className = "msg note";
+  $("#alerts-dialog").showModal();
+}
+async function saveAlertsForm(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("#alerts-msg");
+  const a = {
+    enabled: f.enabled.checked, email: f.email.value.trim(),
+    sites: $$("#alerts-form [name=site]:checked").map(c => c.value),
+    dive_days: $$("#alerts-form [name=day]:checked").map(c => +c.value),
+    min_level: f.min_level.value, min_hours: +f.min_hours.value,
+    earliest_hour: +f.earliest_hour.value, latest_hour: +f.latest_hour.value,
+    daily: f.daily.checked, only_new: f.only_new.checked, weekly: f.weekly.checked, weekly_day: +f.weekly_day.value
+  };
+  const fail = t => { msg.textContent = t; msg.className = "msg err"; };
+  if (a.enabled && !a.sites.length) return fail("Pick at least one site.");
+  if (!a.dive_days.length) return fail("Pick at least one day you can dive.");
+  if (a.latest_hour < a.earliest_hour) return fail("Latest entry is before the earliest.");
+  if (a.enabled && !a.daily && !a.weekly) return fail("Pick nightly emails, a weekly outlook, or both.");
+  try {
+    await store.saveAlerts(a);
+    state.alerts = a;
+    renderWeek();
+    msg.textContent = a.enabled ? "Saved. The nightly check runs just after midnight." : "Saved. Alerts are off.";
+    msg.className = "msg ok";
+  } catch (err) { fail(err.message); }
 }
 
 // ---------- Conditions ----------

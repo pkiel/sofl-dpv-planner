@@ -266,3 +266,32 @@ create policy "crew spots: read" on public.parking_spots for select using (publi
 create policy "crew spots: add" on public.parking_spots for insert with check (auth.uid() = user_id and public.is_member());
 create policy "crew spots: change own" on public.parking_spots for update using (auth.uid() = user_id and public.is_member());
 create policy "crew spots: delete own" on public.parking_spots for delete using (auth.uid() = user_id and public.is_member());
+
+-- 11) Dive-window email alerts.
+--     Each diver picks sites and when to be emailed. The nightly GitHub Action (.github/workflows/dive-alerts.yml)
+--     reads this table with the service-role key and sends the emails. Members can only see and change their own row.
+create table if not exists public.forecast_alerts (
+  user_id        uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  enabled        boolean not null default true,
+  email          text not null check (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  sites          text[] not null default '{}',              -- site ids from js/sites.js
+  min_level      text not null default 'Good' check (min_level in ('Good', 'Fair')),
+  earliest_hour  int  not null default 7  check (earliest_hour between 0 and 23),
+  latest_hour    int  not null default 16 check (latest_hour between 0 and 23),
+  min_hours      int  not null default 2  check (min_hours between 1 and 8),
+  dive_days      int[] not null default '{0,1,2,3,4,5,6}',  -- 0 = Sunday
+  daily          boolean not null default true,             -- email the night a good window shows up in the next 7 days
+  only_new       boolean not null default true,             -- ...but only for days not already emailed about
+  weekly         boolean not null default false,            -- a 7-day outlook once a week
+  weekly_day     int  not null default 4 check (weekly_day between 0 and 6),
+  notified       jsonb not null default '{}'::jsonb,        -- written by the job: which site/day windows were already sent
+  last_run_on    date,                                      -- written by the job: Florida date it last checked this row
+  updated_at     timestamptz not null default now()
+);
+alter table public.forecast_alerts enable row level security;
+grant select, insert, update, delete on public.forecast_alerts to authenticated;
+grant all on public.forecast_alerts to service_role;
+drop policy if exists "own alerts" on public.forecast_alerts;
+create policy "own alerts" on public.forecast_alerts for all
+  using (auth.uid() = user_id and public.is_member())
+  with check (auth.uid() = user_id and public.is_member());

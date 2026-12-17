@@ -1,0 +1,53 @@
+# Nightly dive-window emails (see scripts/alerts/send-alerts.mjs and the README section "Dive-window email alerts").
+# GitHub schedules run in UTC, so this runs at 04:05 and 05:05 UTC; whichever one is just after midnight
+# in Florida (EDT in summer, EST in winter) does the work, and the other one exits right away.
+name: Dive-window alerts
+
+on:
+  schedule:
+    - cron: "5 4 * * *"
+    - cron: "5 5 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: print the emails in the log instead of sending them"
+        type: boolean
+        default: true
+      only_email:
+        description: "Only check this diver's email address (leave empty for everyone)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dive-alerts
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Check forecasts and send emails
+        run: node scripts/alerts/send-alerts.mjs
+        env:
+          TZ: America/New_York
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          # Manual runs always go, even mid-day; scheduled runs only just after midnight.
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+          ONLY_EMAIL: ${{ inputs.only_email }}

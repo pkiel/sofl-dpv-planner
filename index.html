@@ -175,6 +175,14 @@
 
         <!-- Conditions -->
         <section id="tab-conditions" class="tab-panel hidden">
+          <div class="section week-section">
+            <div class="section-title week-head">
+              <span>Best days to dive <span class="muted" id="week-site"></span></span>
+              <button id="btn-alerts" class="btn ghost small" type="button">Email alerts</button>
+            </div>
+            <div id="week" class="week-strip"><span class="muted small">Loading the 7-day forecast…</span></div>
+            <p id="week-detail" class="small week-detail"></p>
+          </div>
           <div id="rating" class="rating"></div>
           <div class="stats" id="stats"></div>
           <div id="alerts"></div>
@@ -370,6 +378,41 @@
     <div id="share-link" class="share-row"></div>
     <div class="section-title">As a PDF</div>
     <button id="share-pdf" class="btn ghost small">Open printable sheet</button>
+  </dialog>
+
+  <!-- ===== Dive-window email alerts ===== -->
+  <dialog id="alerts-dialog" class="share-dialog alerts-dialog">
+    <form method="dialog" class="share-close"><button class="icon-x" aria-label="Close">×</button></form>
+    <h2>Dive-window email alerts</h2>
+    <form id="alerts-form">
+      <label class="check"><input type="checkbox" name="enabled"> Email me about good dive windows</label>
+      <div class="field"><label for="alerts-email">Send to</label><input type="email" id="alerts-email" name="email" required></div>
+
+      <div class="section-title">Sites to watch</div>
+      <div id="alerts-sites" class="chips"></div>
+
+      <div class="section-title">What counts as good</div>
+      <div class="row">
+        <div class="field"><label>Conditions</label><select name="min_level"><option value="Good">Good only</option><option value="Fair">Good or Fair</option></select></div>
+        <div class="field"><label>For at least</label><select name="min_hours"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Earliest entry</label><select name="earliest_hour" class="hour-select"></select></div>
+        <div class="field"><label>Latest entry</label><select name="latest_hour" class="hour-select"></select></div>
+      </div>
+      <div class="field"><label>Days I can dive</label><div id="alerts-days" class="chips tight"></div></div>
+
+      <div class="section-title">When to email</div>
+      <label class="check"><input type="checkbox" name="daily"> Each night at midnight, if a window opens up in the next 7 days</label>
+      <label class="check sub"><input type="checkbox" name="only_new"> Only for days I haven't been emailed about yet</label>
+      <label class="check"><input type="checkbox" name="weekly"> A weekly 7-day outlook every <select name="weekly_day" class="inline-select"></select></label>
+
+      <div class="actions-row">
+        <button class="btn" type="submit">Save alerts</button>
+        <span id="alerts-msg" class="msg"></span>
+      </div>
+      <p class="small muted">The forecast is checked once a night, just after midnight. Wind, seas and current come from models and NWS; always check on site.</p>
+    </form>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
