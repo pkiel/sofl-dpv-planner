@@ -70,12 +70,12 @@ export const DEFAULT_PLAN = {
   reserveMode: "gue",     // "gue" minimum gas for a tow home, "fixed" = reservePsi
   reservePsi: 700,
   towSpeedFtMin: 100,     // being towed by a buddy (also the CCR bailout return speed)
-  stressSacCuftMin: 1.0,  // per diver, while sorting out a problem
+  stressSacCuftMin: 0.75, // per diver, while sorting out a problem
   problemMin: 1,          // time at depth to sort out the problem before heading home
   sacCuftMin: 0.6,
   o2Pct: 21,
   setpoint: 1.2,          // CCR loop ppO2
-  bailoutDepthFt: 33,     // CCR: climb to 2 ATA for the bailout scoot home
+  bailoutDepthFt: 33,     // climb to 2 ATA for the tow / bailout ride home
   maxRuntimeMin: 0         // 0 = no limit
 };
 export const TEXT_KEYS = ["rig", "currentMode", "cylId", "reserveMode"];
@@ -94,26 +94,23 @@ export function ascent(fromFt, toFt, maxFt) {
 }
 
 // The reserve you must carry to the farthest point from shore, for depth `p.depthFt`.
-// Open circuit (GUE minimum gas): your buddy's scooter tows you home at towSpeedFtMin while you
-// both breathe your gas at the stressed SAC, after problemMin at depth, then a GUE ascent.
-// CCR (bailout): you bail out at max depth, climb to bailoutDepthFt (2 ATA), ride home at the
-// tow speed, then ascend. One diver at the stressed SAC.
+// Open circuit (GUE minimum gas): after problemMin at max depth you climb to bailoutDepthFt (2 ATA)
+// and your buddy's scooter tows you home there at towSpeedFtMin, then a GUE ascent. Both divers
+// breathe your gas at the stressed SAC.
+// CCR (bailout): same profile on bailout, one diver at the stressed SAC.
 // Returns the fixed part (cu ft) and the cu ft added per foot of distance, plus helpers.
 export function reserveModel(p, homeSpeedFtMin) {
   const D = p.depthFt, psiPerCuft = p.cylRatedPsi / p.cylCuft;
-  if (p.rig === "ccr") {
-    const sd = Math.min(p.bailoutDepthFt, D);
-    const up = ascent(D, sd, D), out = ascent(sd, 0, D);
-    const fixed = p.stressSacCuftMin * (ata(D) * p.problemMin + up.ataMin + out.ataMin);
-    const perFt = homeSpeedFtMin > 0 ? p.stressSacCuftMin * ata(sd) / homeSpeedFtMin : Infinity;
-    return { kind: "bailout", fixed, perFt, psiPerCuft, scootDepthFt: sd, ascentMin: up.min + out.min };
-  }
-  if (p.reserveMode === "fixed") return { kind: "fixed", fixed: p.reservePsi / psiPerCuft, perFt: 0, psiPerCuft, ascentMin: ascent(D, 0, D).min };
-  const team = 2 * p.stressSacCuftMin;
-  const up = ascent(D, 0, D);
-  const fixed = team * (ata(D) * p.problemMin + up.ataMin);
-  const perFt = homeSpeedFtMin > 0 ? team * ata(D) / homeSpeedFtMin : Infinity;
-  return { kind: "gue", fixed, perFt, psiPerCuft, ascentMin: up.min };
+  if (p.rig !== "ccr" && p.reserveMode === "fixed") return { kind: "fixed", fixed: p.reservePsi / psiPerCuft, perFt: 0, psiPerCuft, ascentMin: ascent(D, 0, D).min };
+  // Both cases: problem solving at max depth, climb to bailoutDepthFt (33 ft = 2 ATA),
+  // ride home there at homeSpeedFtMin, then ascend from there.
+  const divers = p.rig === "ccr" ? 1 : 2;
+  const sac = divers * p.stressSacCuftMin;
+  const sd = Math.min(p.bailoutDepthFt, D);
+  const up = ascent(D, sd, D), out = ascent(sd, 0, D);
+  const fixed = sac * (ata(D) * p.problemMin + up.ataMin + out.ataMin);
+  const perFt = homeSpeedFtMin > 0 ? sac * ata(sd) / homeSpeedFtMin : Infinity;
+  return { kind: p.rig === "ccr" ? "bailout" : "gue", fixed, perFt, psiPerCuft, scootDepthFt: sd, ascentMin: up.min + out.min };
 }
 
 // Reserve needed at `distanceFt` from shore, in cu ft and psi (rounded up to 50 psi), plus time home.

@@ -125,7 +125,7 @@ export function sheetHTML(plan, { url = "" } = {}) {
           ${ccr
             ? row("Bailout needed", `${fmt(farRes.cuft)} cu ft (${fmt(farRes.psi)} psi) from ${fmt(farFt / 3)} yd out at ${fmt(maxDepth)} ft, riding home at ${fmt(inputs.bailoutDepthFt)} ft`)
             : row("Reserve", farRes.kind === "gue"
-              ? `${fmt(farRes.psi)} psi at the farthest point (${fmt(farFt / 3)} yd, tow home at ${fmt(inputs.towSpeedFtMin)} ft/min), ${fmt(gas.endReservePsi)} psi at the exit`
+              ? `${fmt(farRes.psi)} psi at the farthest point (${fmt(farFt / 3)} yd, towed home at ${fmt(inputs.bailoutDepthFt)} ft, ${fmt(inputs.towSpeedFtMin)} ft/min), ${fmt(gas.endReservePsi)} psi at the exit`
               : `${fmt(inputs.reservePsi)} psi`)}
           ${ccr ? "" : row("SAC", `${fmt(inputs.sacCuftMin, 2)} cu ft/min, stressed ${fmt(inputs.stressSacCuftMin, 2)}`)}
           ${ccr ? "" : row("Gas use at depth", `${fmt(gas.psiPerMin)} psi/min`)}
