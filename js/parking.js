@@ -66,8 +66,12 @@ export async function canParkAt(lat, lon) {
   const q = `[out:json][timeout:10];(way(around:30,${lat},${lon})[highway][highway!~"^(footway|path|cycleway|steps|bridleway|track)$"];` +
     `nwr(around:30,${lat},${lon})[amenity=parking];nwr(around:30,${lat},${lon})[leisure=park];);out ids 1;` +
     `is_in(${lat},${lon})->.a;area.a[leisure=park];out ids 1;`;
-  try { return (await overpass(q)).elements.length > 0; }
-  catch { return !!local; } // service down: allow it anywhere on land we know about
+  // The public OpenStreetMap servers can take 10-30 s; after 5 s, allow it anywhere on land we know about.
+  const slow = new Promise(res => setTimeout(() => res("slow"), 5000));
+  try {
+    const j = await Promise.race([overpass(q), slow]);
+    return j === "slow" ? !!local : j.elements.length > 0;
+  } catch { return !!local; }
 }
 
 export async function findParking(lat, lon, radiusM = 900) {

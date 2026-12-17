@@ -260,16 +260,16 @@ async function onMapClick(e) {
     ${hab ? `${esc(hab.cls)}${hab.detail && hab.detail !== hab.cls ? ` (${esc(hab.detail)})` : ""}${hab.zone ? `<br><span class="muted">${esc(hab.zone)}</span>` : ""}` : `<span class="muted">No reef map data here</span>`}
     <br><button class="btn small" style="margin-top:.4rem" data-add>➕ Add to route</button>
     <button class="btn small ghost" style="margin-top:.4rem" data-entry>Start here</button>
-    <span data-park-slot></span>`;
+    ${route.start === "beach" ? `<button class="btn small ghost" style="margin-top:.4rem" data-park disabled>Checking for parking…</button>` : ""}`;
   div.querySelector("[data-add]").onclick = () => { state.map.closePopup(); addToRoute(p, hab?.cls ? `${hab.cls}` : null); };
   div.querySelector("[data-entry]").onclick = () => { state.map.closePopup(); setStart(p, route.start === "boat" ? "Boat drop" : "Custom entry"); };
   // Only offer "Park here" next to a road, lot or park (never in the water).
-  if (route.start === "beach") canParkAt(...p).then(ok => {
-    if (!ok) return;
-    const b = Object.assign(document.createElement("button"), { className: "btn small ghost", textContent: "Park here" });
-    b.style.marginTop = ".4rem";
-    b.onclick = () => { state.map.closePopup(); addCustomParking(p); };
-    div.querySelector("[data-park-slot]")?.replaceWith(b);
+  const parkBtn = div.querySelector("[data-park]");
+  if (parkBtn) canParkAt(...p).then(ok => {
+    if (!ok) return parkBtn.remove();
+    parkBtn.disabled = false;
+    parkBtn.textContent = "Park here";
+    parkBtn.onclick = () => { state.map.closePopup(); addCustomParking(p); };
   });
   pop.setContent(div);
 }
