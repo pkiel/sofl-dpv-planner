@@ -34,7 +34,10 @@ async function overpassFetch(query) {
 // scripts/build_parking.py, so the planner doesn't depend on the busy public Overpass servers.
 let localData;
 export function loadLocalParking() {
-  localData ??= fetch("data/parking.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // OpenStreetMap lots plus official city data (data/parking_city.json, scripts/build_city_parking.py).
+  const get = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+  localData ??= Promise.all([get("data/parking.json"), get("data/parking_city.json")]).then(([osm, city]) =>
+    osm && { ...osm, lots: [...(city?.lots || []), ...osm.lots] });
   return localData;
 }
 const inCoverage = (lat, lon) => lat > 25.4 && lat < 27.2 && lon > -80.2 && lon < -79.95;
@@ -46,7 +49,7 @@ export async function localNear(lat, lon, radiusM) {
   const r = radiusM * 3.28084, p = [lat, lon];
   const box = radiusM / 111000 * 1.3;
   const lots = d.lots.filter(l => Math.abs(l[0] - lat) < box && Math.abs(l[1] - lon) < box && distanceFt(p, [l[0], l[1]]) <= r)
-    .map(([la, lo, name, fee, capacity]) => ({ lat: la, lon: lo, name, fee, capacity }));
+    .map(([la, lo, name, fee, capacity, source]) => ({ lat: la, lon: lo, name, fee, capacity, source }));
   // Match a shoreline by its bounding box, so long ways with sparse points aren't missed.
   d.coastBoxes ??= d.coast.map(line => line.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [90, -90, 180, -180]));
   const coast = d.coast.filter((line, i) => { const b = d.coastBoxes[i]; return b[0] < lat + box && b[1] > lat - box && b[2] < lon + box && b[3] > lon - box; });

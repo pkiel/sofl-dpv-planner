@@ -96,3 +96,7 @@ For planning only. Forecast models, especially ocean current, can be wrong near 
 Parking lots and the ocean shoreline for Miami Beach to Jupiter are saved in `data/parking.json`
 (from OpenStreetMap), because the free public Overpass servers are often down. Refresh it now and then with
 `python3 scripts/build_parking.py` (takes about 8 minutes). Outside that stretch the site asks Overpass live.
+
+Official city parking (Fort Lauderdale on-street zones and lots, Delray Beach lots, Miami Beach garages and lots)
+is in `data/parking_city.json`, built by `python3 scripts/build_city_parking.py`. ParkMobile and PayByPhone have
+no public API, so city GIS data is the source for metered zones.

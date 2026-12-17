@@ -832,7 +832,7 @@ function renderParking() {
   }).bindTooltip(`${p.name} · ${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd to entry`).on("click", () => selectLot(i)).addTo(parkingLayer));
   el.innerHTML = (lots.length ? `<ul class="parking-list">` + lots.map((p, i) => {
     const sel = pkey([p.lat, p.lon]) === parking.selected;
-    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong>${p.custom ? ` <span class="pill">yours</span>` : ""}<br>
+    return `<li class="${sel ? "sel" : ""}"><div><strong>${esc(p.name)}</strong>${p.custom ? ` <span class="pill">yours</span>` : p.source ? ` <span class="pill" title="${esc(p.source)}">city data</span>` : ""}<br>
       <span class="muted small">${fmt(distanceFt(entry, [p.lat, p.lon]) / 3)} yd walk to entry${p.fee === "yes" ? " · paid" : p.fee === "no" ? " · free" : ""}${p.capacity ? ` · ${esc(p.capacity)} spaces` : ""}</span></div>
       <div class="actions">
         ${sel ? `<a class="btn small" target="_blank" rel="noopener" href="${directionsUrl(p.lat, p.lon)}">Directions ↗</a>` : `<button class="btn small" data-sel="${i}">Select</button>`}
