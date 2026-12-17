@@ -323,11 +323,10 @@ function addToRoute(p, name) {
   if (route.points.some(q => pkey(q) === pkey(p))) return;
   route.points.push(p);
   if (name) route.names[pkey(p)] = name;
-  if (!route.manual) optimizeRoute();
   redrawRoute();
   fitRoute();
   switchTab("route");
-  flash(route.manual ? `Added ${name || "a stop"} at the end.` : `Added ${name || "a stop"} and re-ordered the route for the shortest scoot.`);
+  flash(`Added ${name || "a stop"} as stop ${route.points.length - 1}. Drag stops to reorder, or use Best order.`);
 }
 
 function optimizeRoute() {
@@ -478,6 +477,7 @@ function startLabel() {
 }
 
 function redrawRoute() {
+  syncSiteToEntry(); // first, so labels below use the entry's own name
   route.markers.forEach(m => m.remove());
   route.line?.remove(); route.backLine?.remove();
   route.markers = route.points.map((p, i) => {
@@ -487,10 +487,10 @@ function redrawRoute() {
     }).addTo(state.map);
     m.bindTooltip(i === 0 ? startLabel() : wpName(p) || `Stop ${i}`, { direction: "top", offset: [0, -12] });
     m.on("dragend", () => {
-      const np = [m.getLatLng().lat, m.getLatLng().lng], old = pkey(route.points[i]);
-      if (route.names[old]) { route.names[pkey(np)] = route.names[old]; delete route.names[old]; }
+      const np = [m.getLatLng().lat, m.getLatLng().lng];
+      // A moved point is no longer that wreck, reef or beach, so it loses the name (entries get a place name).
+      delete route.names[pkey(route.points[i])];
       route.points[i] = np;
-      if (i === 0 && route.start === "beach" && !route.names[pkey(np)]) route.names[pkey(np)] = "Custom entry";
       redrawRoute();
     });
     if (i > 0) m.on("contextmenu", () => removeStop(i));
@@ -506,11 +506,35 @@ function redrawRoute() {
   fetchRouteDetails();
   loadEntrySuggestions();
   refreshParking();
-  syncSiteToEntry();
 }
 
 // Conditions, tides and the saved plan follow the actual entry point: when the entry is moved more
 // than about a mile from the selected beach, switch to the nearest known beach or a custom spot.
+// Name a custom entry after the place (beach, road, town) from OpenStreetMap's reverse geocoder.
+const placeCache = new Map();
+async function placeName(lat, lon) {
+  const k = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+  if (!placeCache.has(k)) placeCache.set(k, fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=${lat}&lon=${lon}`)
+    .then(r => r.ok ? r.json() : null).then(j => {
+      const a = j?.address || {};
+      const town = a.town || a.city || a.village || a.hamlet || a.municipality || a.suburb;
+      const spot = (j?.name && j.name !== town ? j.name : "") || a.road || "";
+      return [spot, town].filter(Boolean).join(", ") || null;
+    }).catch(() => null));
+  return placeCache.get(k);
+}
+async function nameEntryFromPlace(e) {
+  const place = await placeName(...e);
+  if (!place || route.points[0] !== e || wpName(e)) return; // moved again, or the diver typed a name
+  route.names[pkey(e)] = route.start === "boat" ? `Boat drop off ${place.split(", ").at(-1)}` : place;
+  state.site.name = route.names[pkey(e)];
+  $("#site-select option[value=custom]").textContent = state.site.name;
+  $("#route-site").textContent = `from ${state.site.name}`;
+  if (!$("#plan-name").value) $("#plan-name").placeholder = `${state.site.name} ${$("#dive-date").value}`;
+  renderStops(); renderRoute();
+  route.markers[0]?.setTooltipContent(state.site.name);
+}
+
 function syncSiteToEntry() {
   const e = route.points[0];
   if (!e) return;
@@ -528,6 +552,7 @@ function syncSiteToEntry() {
   let best = null;
   for (const s of SITES) { const d = distanceFt(e, [s.lat, s.lon]); if (!best || d < best.d) best = { s, d }; }
   const name = wpName(e) || (route.start === "boat" ? "Boat drop" : "Custom entry");
+  if (!wpName(e)) nameEntryFromPlace(e);
   const site = { ...customSite(...e), name, notes: `Custom entry at ${e[0].toFixed(4)}, ${e[1].toFixed(4)}.` };
   if (best) Object.assign(site, { tideStation: best.s.tideStation, tideName: best.s.tideName, buoy: best.s.buoy, county: best.s.county, inlet: false });
   const opt = $("#site-select option[value=custom]");
