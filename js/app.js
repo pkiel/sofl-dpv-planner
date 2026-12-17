@@ -513,11 +513,26 @@ function redrawRoute() {
 // than about a mile from the selected beach, switch to the nearest known beach or a custom spot.
 function syncSiteToEntry() {
   const e = route.points[0];
-  if (!e || distanceFt(e, [state.site.lat, state.site.lon]) < 5280) return;
+  if (!e) return;
+  if (distanceFt(e, [state.site.lat, state.site.lon]) < 100) {
+    // Same spot; keep a custom entry's name in step with the stop list.
+    if (state.site.id === "custom" && wpName(e) && state.site.name !== wpName(e)) {
+      state.site.name = wpName(e);
+      $("#site-select option[value=custom]").textContent = state.site.name;
+      $("#route-site").textContent = `from ${state.site.name}`;
+    }
+    return;
+  }
+  // Any moved entry becomes a custom spot at exactly that point; tides, buoy and county come from
+  // the nearest known beach, but the name and forecast location are the entry's own.
   let best = null;
   for (const s of SITES) { const d = distanceFt(e, [s.lat, s.lon]); if (!best || d < best.d) best = { s, d }; }
-  const site = best && best.d < 5280 ? best.s : customSite(...e);
-  $("#site-select").value = site.id;
+  const name = wpName(e) || (route.start === "boat" ? "Boat drop" : "Custom entry");
+  const site = { ...customSite(...e), name, notes: `Custom entry at ${e[0].toFixed(4)}, ${e[1].toFixed(4)}.` };
+  if (best) Object.assign(site, { tideStation: best.s.tideStation, tideName: best.s.tideName, buoy: best.s.buoy, county: best.s.county, inlet: false });
+  const opt = $("#site-select option[value=custom]");
+  if (opt) opt.textContent = name;
+  $("#site-select").value = "custom";
   selectSite(site, { keepRoute: true });
 }
 
@@ -1134,7 +1149,7 @@ function currentPlanRecord() {
   return {
     name,
     // The entry actually used (dragged, suggested or boat drop), not just the beach picked in the dropdown.
-    site: { id: state.site.id, name: startLabel(), lat: route.points[0]?.[0] ?? state.site.lat, lon: route.points[0]?.[1] ?? state.site.lon, area: state.site.name },
+    site: { id: state.site.id, name: startLabel(), lat: route.points[0]?.[0] ?? state.site.lat, lon: route.points[0]?.[1] ?? state.site.lon, area: state.site.id === "custom" ? null : state.site.name },
     dive_date: $("#dive-date").value,
     dive_time: $("#dive-time").value,
     inputs: {
