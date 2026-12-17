@@ -48,18 +48,15 @@ Google users still need an invite code: after their first Google sign-in, the si
 Without a key, Street View opens in a new tab. To show it inside the page, create a **Maps Embed API** key in Google Cloud (the Embed API has no per-use charge, but Google requires a billing account on the project), restrict it to `https://dive.patrickmkiel.com/*`, and paste it into `GOOGLE_MAPS_EMBED_KEY` in `js/config.js`.
 
 ### 6. Dive-window email alerts (optional, free)
-A GitHub Action (`.github/workflows/dive-alerts.yml`) runs just after midnight Florida time, checks every diver's sites with the same rules as the Conditions tab, and sends the emails from a Gmail account. Settings live in the `forecast_alerts` table (section 11 of `supabase/schema.sql`, so re-run that file once).
+Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks every diver's sites with the same rules as the Conditions tab and sends the emails through [Resend](https://resend.com) (free: 3,000 emails a month, 100 a day). A `pg_cron` job calls it just after midnight Florida time. No password or key goes into GitHub: the only secret is a send-only Resend key, kept in Supabase's Edge Function secrets.
 
-1. **Gmail app password.** On the Google account that will send the emails (2-Step Verification must be on), open https://myaccount.google.com/apppasswords, create one named "Dive alerts", and copy the 16 characters.
-2. **Supabase secret key.** Supabase **Project Settings → API Keys**: copy a **secret** key (`sb_secret_…`), or the legacy `service_role` key. This key bypasses row-level security, so it only ever goes into GitHub secrets, never into the site code.
-3. **GitHub secrets.** Repo **Settings → Secrets and variables → Actions → New repository secret**, add:
-   - `SUPABASE_SERVICE_ROLE_KEY`: the key from step 2
-   - `SMTP_USER`: the Gmail address
-   - `SMTP_PASS`: the app password from step 1
-   Optional **Variables** (same page, Variables tab): `MAIL_FROM` (e.g. `Dive Planner <you@gmail.com>`), `SMTP_HOST` / `SMTP_PORT` for a provider other than Gmail, `SITE_URL`.
-4. **Test it.** Repo **Actions → Dive-window alerts → Run workflow**. Leave *Dry run* ticked to see the emails in the log, or untick it and put your own address in *Only check this diver* to get a real one.
+1. **Resend.** Sign up at resend.com. Under **Domains**, add `patrickmkiel.com` and add the DNS records it shows at your domain registrar (they sit on a `send` subdomain and don't touch your site). Then under **API Keys**, create a key with **Sending access** only, limited to that domain. Until the domain is verified, Resend only delivers to your own sign-up address.
+2. **Deploy the function.** Supabase **Edge Functions → Deploy a new function → Via Editor**, name it `dive-alerts`, replace the sample with the whole of `supabase/functions/dive-alerts/index.ts`, and click **Deploy**. On the function's page, turn **off** "Enforce JWT verification" (the nightly job calls it without a key; without the project's secret key the function can only do the normal once-a-night run).
+3. **Secrets.** **Edge Functions → Secrets**: add `RESEND_API_KEY` (the Resend key) and `MAIL_FROM` (for example `Dive Planner <alerts@patrickmkiel.com>`). Supabase already gives the function its own URL and database key.
+4. **Schedule.** Re-run `supabase/schema.sql` in the SQL Editor. Section 11 makes the settings table and section 12 schedules the nightly call.
+5. **Test.** On the function's page, open **Test**, choose the **service role / secret** key, and send the body `{"dry_run": true, "force": true}` to see the emails it would send, or `{"force": true, "only_email": "you@example.com"}` to get a real one.
 
-Notes: GitHub schedules run in UTC and can start a few minutes late, so the job is scheduled at 04:05 and 05:05 UTC and only the run that lands just after midnight in Florida does anything. Gmail allows about 500 emails a day, which is plenty for a crew. On a public repo GitHub pauses scheduled workflows after 60 days with no commits; it emails you first, and one click on **Enable workflow** turns it back on.
+To change the function's code, edit `scripts/alerts/` or `js/forecast.js`, run `npm install && npm run build:alerts`, and paste the new `index.ts` again.
 
 ## Giving people access
 - **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
@@ -96,7 +93,7 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 - `js/app.js`: UI wiring
 - `js/data.js`: NOAA, Open-Meteo and NWS feeds, plus the conditions rating
 - `js/forecast.js`: 7-day dive windows (shared by the page and the email job)
-- `scripts/alerts/send-alerts.mjs`, `.github/workflows/dive-alerts.yml`: nightly email alerts
+- `scripts/alerts/`: nightly email alerts, built into `supabase/functions/dive-alerts/index.ts`
 - `js/planner.js`: DPV, gas and no-deco math (pure functions)
 - `js/layers.js`: reef map, wreck, bathymetry and basemap layers plus depth/habitat lookups
 - `js/route.js`, `js/geo.js`: waypoint legs, headings and times
