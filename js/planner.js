@@ -82,7 +82,7 @@ export const TEXT_KEYS = ["rig", "currentMode", "cylId", "reserveMode"];
 
 const ata = ft => ft / 33 + 1;
 
-// GUE-style ascent: 30 ft/min up to half the max depth, then 10 ft/min (1 min per 10 ft) to `toFt`.
+// Ascent: 30 ft/min up to half the max depth, then 10 ft/min (1 min per 10 ft) to `toFt`.
 // Returns the minutes taken and the ATA-minutes breathed (multiply by SAC for cu ft).
 export function ascent(fromFt, toFt, maxFt) {
   const mid = maxFt / 2;
@@ -94,9 +94,9 @@ export function ascent(fromFt, toFt, maxFt) {
 }
 
 // The reserve you must carry to the farthest point from shore, for depth `p.depthFt`.
-// Open circuit (GUE minimum gas): after problemMin at max depth you climb to bailoutDepthFt (2 ATA)
-// and your buddy's scooter tows you home there at towSpeedFtMin, then a GUE ascent. Both divers
-// breathe your gas at the stressed SAC.
+// Open circuit (min gas): after problemMin at max depth you climb to bailoutDepthFt (2 ATA)
+// and your buddy's scooter tows you home there at towSpeedFtMin. Both divers breathe your gas at
+// the stressed SAC. The slow climb to the surface happens on the way in to shore, so it isn't added.
 // CCR (bailout): same profile on bailout, one diver at the stressed SAC.
 // Returns the fixed part (cu ft) and the cu ft added per foot of distance, plus helpers.
 export function reserveModel(p, homeSpeedFtMin) {
@@ -107,10 +107,10 @@ export function reserveModel(p, homeSpeedFtMin) {
   const divers = p.rig === "ccr" ? 1 : 2;
   const sac = divers * p.stressSacCuftMin;
   const sd = Math.min(p.bailoutDepthFt, D);
-  const up = ascent(D, sd, D), out = ascent(sd, 0, D);
-  const fixed = sac * (ata(D) * p.problemMin + up.ataMin + out.ataMin);
+  const up = ascent(D, sd, D);
+  const fixed = sac * (ata(D) * p.problemMin + up.ataMin);
   const perFt = homeSpeedFtMin > 0 ? sac * ata(sd) / homeSpeedFtMin : Infinity;
-  return { kind: p.rig === "ccr" ? "bailout" : "gue", fixed, perFt, psiPerCuft, scootDepthFt: sd, ascentMin: up.min + out.min };
+  return { kind: p.rig === "ccr" ? "bailout" : "gue", fixed, perFt, psiPerCuft, scootDepthFt: sd, ascentMin: up.min };
 }
 
 // Reserve needed at `distanceFt` from shore, in cu ft and psi (rounded up to 50 psi), plus time home.
