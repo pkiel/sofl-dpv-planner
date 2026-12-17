@@ -132,7 +132,6 @@ export function sheetHTML(plan, { url = "" } = {}) {
               : `${fmt(inputs.reservePsi)} psi`)}
           ${ccr ? "" : row("SAC", `${fmt(inputs.sacCuftMin, 2)} cu ft/min, stressed ${fmt(inputs.stressSacCuftMin, 2)}`)}
           ${ccr ? "" : row("Gas use at depth", `${fmt(gas.psiPerMin)} psi/min`)}
-          ${row("No-deco limit", `${fmt(gas.ndl)} min`)}
           ${row("Scooter", `${fmt(inputs.dpvSpeedFtMin)} ft/min, ${fmt(inputs.burnTimeMin)} min burn, ${fmt(inputs.batteryReservePct)}% reserve`)}
           ${row("Kick speed", `${fmt(inputs.swimSpeedFtMin)} ft/min`)}
           ${row("Current", inputs.currentKn ? `${fmt(inputs.currentKn, 1)} kn, ${esc(MODES[inputs.currentMode] || "")}` : "none planned")}

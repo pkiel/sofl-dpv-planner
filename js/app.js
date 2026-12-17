@@ -1197,7 +1197,6 @@ function renderPlan() {
       ${routeLine}
       <tr><td>Ground speed out / back</td><td>${fmt(r.outSpeedFtMin)} / ${fmt(r.backSpeedFtMin)} ft/min</td></tr>
       ${ccr ? "" : `<tr><td>Gas use at depth</td><td>${fmt(p.sacCuftMin * r.ata, 2)} cu ft/min (${fmt(r.ata, 2)} ATA)</td></tr>`}
-      <tr><td>No-deco limit${ccr ? ` (setpoint ${fmt(p.setpoint, 1)}, EAD ${fmt(r.ead)} ft)` : p.o2Pct > 21 ? ` (EAD ${fmt(r.ead)} ft)` : ""}</td><td>${fmt(r.ndl)} min</td></tr>
       <tr><td>Kick home alone from turn if DPV fails</td><td>${isFinite(r.kickBackMin) ? fmt(r.kickBackMin) + " min" : "not possible"}</td></tr>
       ${ccr ? "" : `<tr><td>Furthest turn you could kick home from</td><td>${fmt(ftToYd(r.kickSafeDistanceFt))} yd</td></tr>`}
     </table>

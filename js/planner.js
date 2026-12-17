@@ -2,7 +2,7 @@
 // Imperial units: feet, ft/min, minutes, psi, cubic feet, knots.
 export const FT_PER_MIN_PER_KNOT = 101.269;
 
-// Recreational no-decompression limits for air (minutes), conservative table values.
+// Recreational no-decompression limits for air (minutes). Not used by planDive: deco is left to the diver.
 const AIR_NDL = [[35, 205], [40, 140], [50, 80], [60, 55], [70, 40], [80, 30], [90, 25], [100, 20], [110, 16], [120, 13], [130, 10], [140, 8]];
 
 export function airNDL(depthFt) {
@@ -166,16 +166,11 @@ export function planDive(input) {
   const ascentPsi = ccr ? 0 : p.sacCuftMin * ((ataD + 1) / 2) * ascentMin * psiPerCuft
                   + p.sacCuftMin * (15 / 33 + 1) * stopMin * psiPerCuft;
 
-  // No-deco limit. CCR: the loop holds the setpoint, so the equivalent nitrox is setpoint / ATA.
-  const fo2 = ccr ? Math.min(1, p.setpoint / ataD) : o2;
-  const ead = fo2 > 0.21 ? equivalentAirDepth(p.depthFt, fo2) : p.depthFt;
-  const ndl = airNDL(ead);
   const mod = maxOperatingDepth(o2);
   const runtimeCap = p.maxRuntimeMin > 0 ? Math.max(0, p.maxRuntimeMin - ascentMin - stopMin) : Infinity;
   const batteryUsableMin = p.burnTimeMin * (1 - p.batteryReservePct / 100);
 
   if (p.depthFt > mod) warnings.push({ level: "danger", text: `${p.depthFt} ft is deeper than the ${Math.floor(mod)} ft MOD for ${ccr ? "your bailout gas" : `${p.o2Pct}% O2`} at 1.4 ppO2.` });
-  if (ndl === 0) warnings.push({ level: "danger", text: "Depth is past recreational no-deco table limits." });
 
   const c = p.currentKn * FT_PER_MIN_PER_KNOT;
   const g = groundSpeeds(p.dpvSpeedFtMin, c, p.currentMode);
@@ -190,7 +185,6 @@ export function planDive(input) {
     // Each limit as the farthest turn point it allows.
     const limits = [
       ["battery", batteryUsableMin / tf],
-      ["no-deco limit", ndl / tf],
       ["max runtime", runtimeCap / tf]
     ];
     if (ccr) {
@@ -242,7 +236,7 @@ export function planDive(input) {
     psiPerCuft, totalCuft: p.startPsi / psiPerCuft,
     turnCuft: turnPsi / psiPerCuft, endCuft: endPsi / psiPerCuft, endReserveCuft: r0.fixed,
     reserve, endReservePsi: Math.ceil(r0.fixed * psiPerCuft / 50) * 50,
-    ndl, ead, mod, batteryUsableMin, batteryLeftPct,
+    mod, batteryUsableMin, batteryLeftPct,
     kickBackMin, kickShorePsi, kickSafeDistanceFt,
     totalRuntimeMin: scooterMin + ascentMin + stopMin,
     warnings
