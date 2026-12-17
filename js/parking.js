@@ -49,7 +49,7 @@ export async function localNear(lat, lon, radiusM) {
   const r = radiusM * 3.28084, p = [lat, lon];
   const box = radiusM / 111000 * 1.3;
   const lots = d.lots.filter(l => Math.abs(l[0] - lat) < box && Math.abs(l[1] - lon) < box && distanceFt(p, [l[0], l[1]]) <= r)
-    .map(([la, lo, name, fee, capacity, source]) => ({ lat: la, lon: lo, name, fee, capacity, source }));
+    .map(([la, lo, name, fee, capacity, source, group]) => ({ lat: la, lon: lo, name, fee, capacity, source, group }));
   // Match a shoreline by its bounding box, so long ways with sparse points aren't missed.
   d.coastBoxes ??= d.coast.map(line => line.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [90, -90, 180, -180]));
   const coast = d.coast.filter((line, i) => { const b = d.coastBoxes[i]; return b[0] < lat + box && b[1] > lat - box && b[2] < lon + box && b[3] > lon - box; });
@@ -72,8 +72,13 @@ export async function canParkAt(lat, lon) {
 
 export async function findParking(lat, lon, radiusM = 900) {
   const local = await localNear(lat, lon, radiusM);
-  if (local) return local.lots.map(p => ({ ...p, distanceFt: distanceFt([lat, lon], [p.lat, p.lon]) }))
-    .sort((a, b) => a.distanceFt - b.distanceFt).slice(0, 6);
+  if (local) {
+    const seen = new Set();
+    return local.lots.map(p => ({ ...p, distanceFt: distanceFt([lat, lon], [p.lat, p.lon]) }))
+      .sort((a, b) => a.distanceFt - b.distanceFt)
+      .filter(p => !p.group || (!seen.has(p.group) && seen.add(p.group)))   // a metered street once, at its nearest block
+      .slice(0, 6);
+  }
   const q = `[out:json][timeout:20];nwr(around:${radiusM},${lat},${lon})[amenity=parking];out center tags 25;`;
   const j = await overpass(q);
   return j.elements
