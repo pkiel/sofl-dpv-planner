@@ -268,8 +268,8 @@ create policy "crew spots: change own" on public.parking_spots for update using 
 create policy "crew spots: delete own" on public.parking_spots for delete using (auth.uid() = user_id and public.is_member());
 
 -- 11) Dive-window email alerts.
---     Each diver picks sites and when to be emailed. The nightly GitHub Action (.github/workflows/dive-alerts.yml)
---     reads this table with the service-role key and sends the emails. Members can only see and change their own row.
+--     Each diver picks sites and when to be emailed. The dive-alerts Edge Function (section 12) reads this table
+--     inside Supabase and sends the emails. Members can only see and change their own row.
 create table if not exists public.forecast_alerts (
   user_id        uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   enabled        boolean not null default true,
@@ -295,3 +295,19 @@ drop policy if exists "own alerts" on public.forecast_alerts;
 create policy "own alerts" on public.forecast_alerts for all
   using (auth.uid() = user_id and public.is_member())
   with check (auth.uid() = user_id and public.is_member());
+
+-- 12) Nightly run of the dive-alerts Edge Function (supabase/functions/dive-alerts).
+--     pg_cron runs in UTC, so it fires at 04:05 and 05:05 UTC; the function only acts on the one that lands
+--     just after midnight Florida time (EST or EDT) and checks each diver at most once a night.
+--     No key is sent: called without the secret key, the function can only do that guarded nightly run.
+create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_net with schema extensions;
+select cron.schedule(name, sched, $job$
+  select net.http_post(
+    url := 'https://qzpuvwkfwxugrykwdpce.supabase.co/functions/v1/dive-alerts',
+    headers := '{"Content-Type": "application/json"}'::jsonb,
+    body := '{}'::jsonb,
+    timeout_milliseconds := 120000
+  );
+$job$)
+from (values ('dive-alerts-0405utc', '5 4 * * *'), ('dive-alerts-0505utc', '5 5 * * *')) as j(name, sched);

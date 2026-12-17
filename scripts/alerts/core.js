@@ -1,54 +1,16 @@
-// Nightly dive-window emails. Run by .github/workflows/dive-alerts.yml just after midnight Florida time.
-//
-// Reads each diver's settings from the forecast_alerts table (supabase/schema.sql section 11),
-// rates the next 7 days at their sites with the same rules as the planner (js/forecast.js),
-// and emails:
-//   - nightly: when a dive window opens up (only new days, unless they turned that off),
-//              plus a heads-up when a day they were told about no longer looks good;
-//   - weekly:  a 7-day outlook on the day of the week they picked.
-//
-// Environment (GitHub repo secrets / variables):
-//   SUPABASE_SERVICE_ROLE_KEY  secret key from Supabase -> Project Settings -> API Keys (never put it in the site code)
-//   SMTP_USER, SMTP_PASS       mail account and app password (Gmail: a 16-character app password)
-//   SMTP_HOST, SMTP_PORT       optional, default smtp.gmail.com and 465
-//   MAIL_FROM                  optional, default "Dive Planner <SMTP_USER>"
-//   SUPABASE_URL               optional, defaults to the one in js/config.js
-//   SITE_URL                   optional, default https://dive.patrickmkiel.com
-//   DRY_RUN=1                  print the emails instead of sending, change nothing in the database
-//   FORCE=1                    run even if it isn't just after midnight or this night already ran
-//   ONLY_EMAIL=a@b.com         only process that diver (handy for a test)
-import nodemailer from "nodemailer";
-import { SUPABASE_URL } from "../../js/config.js";
+// Dive-window alert emails: the part shared by the Supabase Edge Function (supabase/functions/dive-alerts)
+// and local test runs. No secrets live here; the caller passes in the database key and the mail sender.
 import { SITES } from "../../js/sites.js";
 import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, localDate, weekday, LEVELS } from "../../js/forecast.js";
 
-const env = process.env;
-const DRY = !!env.DRY_RUN && env.DRY_RUN !== "0" && env.DRY_RUN !== "false";
-const FORCE = !!env.FORCE && env.FORCE !== "0" && env.FORCE !== "false";
-const SITE_URL = (env.SITE_URL || "https://dive.patrickmkiel.com").replace(/\/$/, "");
-const KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 const UA = { "User-Agent": "dive-forecast-alerts" }; // NWS asks scripts to identify themselves
-
-const today = localDate();
-const floridaHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date());
-
-// ---------- Supabase (REST, service role) ----------
-function dbHeaders(extra = {}) {
-  const h = { apikey: KEY, "Content-Type": "application/json", ...extra };
-  if (KEY.startsWith("eyJ")) h.Authorization = `Bearer ${KEY}`; // legacy JWT service_role key
-  return h;
-}
-async function db(path, opts = {}) {
-  const res = await fetch(`${env.SUPABASE_URL || SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers: dbHeaders(opts.headers) });
-  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
-  return res.status === 204 ? null : res.json();
-}
 
 // ---------- Email ----------
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COLOR = { Good: "#16a34a", Fair: "#d97706", Poor: "#dc2626", Unknown: "#64748b" };
 const shortName = s => s.name.replace(/ \(.*\)$/, "");
 const hhmm = h => `${String(Math.floor(h)).padStart(2, "0")}:00`;
+let SITE_URL = "https://dive.patrickmkiel.com";
 const dayLink = (site, d) => `${SITE_URL}/?site=${encodeURIComponent(site.id)}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
 const badge = lvl => `<span style="display:inline-block;padding:1px 8px;border-radius:999px;background:${COLOR[lvl]};color:#fff;font-size:12px;font-weight:700">${esc(lvl)}</span>`;
 
@@ -92,18 +54,37 @@ function emailText({ introText, sections, downgrades }) {
   return lines.join("\n");
 }
 
-// ---------- Main ----------
-async function main() {
-  if (!KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  if (!DRY && (!env.SMTP_USER || !env.SMTP_PASS)) throw new Error("SMTP_USER and SMTP_PASS are not set (or use DRY_RUN=1)");
-  // GitHub runs the schedule twice (04:xx and 05:xx UTC) so one of them lands just after midnight in both EST and EDT.
-  if (!FORCE && floridaHour > 4) { console.log(`It's ${floridaHour}:00 in Florida, not just after midnight. Nothing to do.`); return; }
+
+/**
+ * Runs one night's check.
+ *   supabaseUrl, dbKey: project URL and a secret (service role) key, used only for the forecast_alerts table
+ *   send({ to, subject, text, html }): sends one email
+ *   dry: draft emails into the log, change nothing; force: ignore the midnight and once-a-night guards
+ *   onlyEmail: only this diver
+ * Returns { lines, sent, failed }.
+ */
+export async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false, force = false, onlyEmail = "", now = new Date() }) {
+  if (siteUrl) SITE_URL = siteUrl.replace(/\/$/, "");
+  const lines = [];
+  const log = s => { lines.push(s); console.log(s); };
+  const today = localDate(now);
+  const floridaHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now);
+  const db = async (path, opts = {}) => {
+    const headers = { apikey: dbKey, "Content-Type": "application/json", ...(opts.headers || {}) };
+    if (dbKey.startsWith("eyJ")) headers.Authorization = `Bearer ${dbKey}`; // legacy JWT service_role key
+    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, { ...opts, headers });
+    if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+    return res.status === 204 ? null : res.json();
+  };
+
+  // The schedule fires at 04:05 and 05:05 UTC so one run lands just after midnight in both EST and EDT.
+  if (!force && floridaHour > 4) { log(`It's ${floridaHour}:00 in Florida, not just after midnight. Nothing to do.`); return { lines, sent: 0, failed: 0 }; }
 
   let rows = await db("forecast_alerts?enabled=eq.true&select=*");
-  if (env.ONLY_EMAIL) rows = rows.filter(r => r.email.toLowerCase() === env.ONLY_EMAIL.toLowerCase());
-  if (!FORCE) rows = rows.filter(r => r.last_run_on !== today);
-  console.log(`${rows.length} diver(s) to check for ${today}${DRY ? " (dry run)" : ""}`);
-  if (!rows.length) return;
+  if (onlyEmail) rows = rows.filter(r => r.email.toLowerCase() === onlyEmail.toLowerCase());
+  if (!force) rows = rows.filter(r => r.last_run_on !== today);
+  log(`${rows.length} diver(s) to check for ${today}${dry ? " (dry run)" : ""}`);
+  if (!rows.length) return { lines, sent: 0, failed: 0 };
 
   // One forecast download per site, shared by everyone watching it.
   const weeks = new Map();
@@ -111,23 +92,17 @@ async function main() {
   await Promise.all(siteIds.map(async id => {
     const site = SITES.find(s => s.id === id);
     try { weeks.set(id, await loadWeek(site, { headers: UA })); }
-    catch (err) { console.error(`Forecast failed for ${site.name}: ${err.message}`); }
+    catch (err) { log(`Forecast failed for ${site.name}: ${err.message}`); }
   }));
 
-  const mailer = DRY ? null : nodemailer.createTransport({
-    host: env.SMTP_HOST || "smtp.gmail.com", port: +(env.SMTP_PORT || 465), secure: +(env.SMTP_PORT || 465) === 465,
-    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS }
-  });
-  const from = env.MAIL_FROM || `Dive Planner <${env.SMTP_USER}>`;
   let sent = 0, failed = 0;
-
   for (const row of rows) {
     try {
       const prefs = { minLevel: row.min_level, earliest: row.earliest_hour, latest: row.latest_hour, minHours: row.min_hours, days: row.dive_days };
       const notified = { ...(row.notified || {}) };
       const perSite = row.sites.map(id => SITES.find(s => s.id === id)).filter(s => s && weeks.has(s.id))
         .map(site => ({ site, days: diveWindows(weeks.get(site.id), site, prefs) }));
-      if (!perSite.length) { console.log(`${row.email}: no forecast for their sites, skipped`); continue; }
+      if (!perSite.length) { log(`${row.email}: no forecast for their sites, skipped`); continue; }
 
       const good = perSite.map(({ site, days }) => ({ site, days: days.filter(d => d.ok && d.allowedDay) })).filter(x => x.days.length);
       // New = not emailed before for that site and day, or it got better (Fair -> Good).
@@ -168,10 +143,10 @@ async function main() {
       }
 
       if (mail) {
-        if (DRY) console.log(`\n--- To: ${row.email}\nSubject: ${mail.subject}\n${mail.text}\n`);
-        else { await mailer.sendMail({ from, to: row.email, subject: mail.subject, text: mail.text, html: mail.html }); console.log(`${row.email}: sent "${mail.subject}"`); }
+        if (dry) log(`\n--- To: ${row.email}\nSubject: ${mail.subject}\n${mail.text}\n`);
+        else { await send({ to: row.email, ...mail }); log(`${row.email}: sent "${mail.subject}"`); }
         sent++;
-      } else console.log(`${row.email}: nothing new`);
+      } else log(`${row.email}: nothing new`);
 
       // Remember what they've been told (only when we actually emailed them about it).
       if (mail) {
@@ -179,16 +154,14 @@ async function main() {
         for (const { site, d } of downgrades) notified[`${site.id}|${d.date}`] = "dropped";
       }
       for (const k of Object.keys(notified)) if (k.split("|")[1] < today) delete notified[k];
-      if (!DRY) await db(`forecast_alerts?user_id=eq.${row.user_id}`, {
+      if (!dry) await db(`forecast_alerts?user_id=eq.${row.user_id}`, {
         method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ notified, last_run_on: today })
       });
     } catch (err) {
       failed++;
-      console.error(`${row.email}: ${err.message}`);
+      log(`${row.email}: ${err.message}`);
     }
   }
-  console.log(`Done: ${sent} email(s)${DRY ? " drafted" : " sent"}, ${failed} failed.`);
-  if (failed) process.exitCode = 1;
+  log(`Done: ${sent} email(s)${dry ? " drafted" : " sent"}, ${failed} failed.`);
+  return { lines, sent, failed };
 }
-
-main().catch(err => { console.error(err.message); process.exit(1); });

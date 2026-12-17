@@ -1,0 +1,4 @@
+# Only used if you deploy with the Supabase CLI (`npx supabase functions deploy dive-alerts`).
+# The nightly pg_cron job calls dive-alerts without a key, so JWT checks must be off for it.
+[functions.dive-alerts]
+verify_jwt = false
