@@ -1,6 +1,6 @@
 import { SITES, customSite } from "./sites.js";
 import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, rateConditions } from "./data.js";
-import { planDive, DEFAULT_PLAN, FT_PER_MIN_PER_KNOT } from "./planner.js";
+import { planDive, reserveAt, DEFAULT_PLAN, TEXT_KEYS, CYLINDERS, cylinderById, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
 import { makeBaseLayers, makeReefLayer, makeContourLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
@@ -185,7 +185,15 @@ function startApp() {
 
   // Gas & battery planner
   const form = $("#plan-form");
+  fillCylinders();
   setPlanInputs(DEFAULT_PLAN);
+  form.cylId.onchange = () => {
+    const c = cylinderById(form.cylId.value);
+    if (c) { form.cylCuft.value = c.cuft; form.cylRatedPsi.value = c.psi; form.startPsi.value = c.psi; }
+    syncGearForm();
+    renderPlan(); renderRoute();
+  };
+  form.rig.onchange = form.reserveMode.onchange = syncGearForm;
   wireProfile();
   loadDefaults();
   $("#btn-save-defaults").onclick = saveDefaults;
@@ -655,6 +663,7 @@ function routeOptions() {
 
 function renderRoute() {
   if (!state.map) return;
+  renderPlan(); // the Gear tab sizes the reserve for the route's farthest point
   const legsEl = $("#route-legs"), sumEl = $("#route-summary"), thingsEl = $("#route-things");
   if (route.points.length < 2) {
     legsEl.innerHTML = ""; thingsEl.innerHTML = "";
@@ -679,11 +688,22 @@ function renderRoute() {
   const batteryUsable = p.burnTimeMin * (1 - p.batteryReservePct / 100);
   const scootMin = isFinite(r.totalCurrentMin) && opts.currentKn ? r.totalCurrentMin : r.totalStillMin;
   const ata = (maxDepth ?? p.depthFt) / 33 + 1;
-  const gasPsi = p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * scootMin;
+  const ccr = p.rig === "ccr";
+  const gasPsi = ccr ? 0 : p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * scootMin;
   const endPsi = p.startPsi - gasPsi;
+  const far = routeFarthest();
+  const dp = { ...p, depthFt: Math.round(maxDepth ?? p.depthFt) };
+  const resFar = reserveAt(dp, far?.ft || 0), resEnd = reserveAt(dp, 0);
   const warn = [];
   if (scootMin > batteryUsable) warn.push(`Route needs ${Math.round(scootMin)} min of scooting but you only have ${Math.round(batteryUsable)} min before your battery reserve.`);
-  if (endPsi < p.reservePsi) warn.push(`At ${Math.round(maxDepth ?? p.depthFt)} ft this route would bring you back with about ${Math.round(endPsi)} psi, under your ${p.reservePsi} psi reserve.`);
+  if (ccr) {
+    if (resFar.psi > p.startPsi) warn.push(`Bailing out ${fmt((far?.ft || 0) / 3)} yd out at ${dp.depthFt} ft takes about ${fmt(resFar.cuft)} cu ft. Your bailout holds ${fmt(p.startPsi / (p.cylRatedPsi / p.cylCuft))} cu ft.`);
+  } else {
+    // Gas at the farthest point, scooting out at the route speed.
+    const farPsi = p.startPsi - p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * (far?.min || 0);
+    if (far && farPsi < resFar.psi) warn.push(`At the farthest point (${fmt(far.ft / 3)} yd out, ${dp.depthFt} ft) you'd have about ${fmt(farPsi)} psi, under the ${resFar.psi} psi ${resFar.kind === "gue" ? "you need for a tow home" : "reserve"}.`);
+    else if (endPsi < resEnd.psi) warn.push(`At ${dp.depthFt} ft this route would bring you back with about ${Math.round(endPsi)} psi, under your ${resEnd.psi} psi reserve.`);
+  }
   if (!isFinite(r.totalCurrentMin) && opts.currentKn) warn.push("Some legs point into a current your scoot speed can't beat.");
   const allKnown = route.points.every(q => det(q).known);
 
@@ -987,16 +1007,54 @@ function renderConditions() {
 }
 
 // ---------------- Planner ----------------
-const NUM_FIELDS = Object.keys(DEFAULT_PLAN).filter(k => k !== "currentMode");
+const NUM_FIELDS = Object.keys(DEFAULT_PLAN).filter(k => !TEXT_KEYS.includes(k));
 function getPlanInputs() {
   const f = $("#plan-form"), out = {};
   for (const k of NUM_FIELDS) out[k] = parseFloat(f[k].value) || 0;
-  out.currentMode = f.currentMode.value;
+  for (const k of TEXT_KEYS) out[k] = f[k].value;
   return out;
 }
 function setPlanInputs(p) {
   const f = $("#plan-form");
-  for (const [k, v] of Object.entries({ ...DEFAULT_PLAN, ...p })) if (f[k]) f[k].value = v;
+  const v = { ...DEFAULT_PLAN, ...p };
+  // Plans saved before the cylinder list (or a preset with edited numbers): match by size, else custom.
+  const pre = cylinderById(v.cylId);
+  if (!pre || Math.abs(pre.cuft - v.cylCuft) > 0.5 || pre.psi !== +v.cylRatedPsi) v.cylId = CYLINDERS.find(c => Math.abs(c.cuft - v.cylCuft) < 0.5 && c.psi === v.cylRatedPsi)?.id || "custom";
+  for (const [k, val] of Object.entries(v)) if (f[k]) f[k].value = val;
+  syncGearForm();
+}
+function fillCylinders() {
+  const opt = c => `<option value="${c.id}">${c.name}</option>`;
+  $("#cyl-select").innerHTML = `<optgroup label="Single">${CYLINDERS.filter(c => !c.doubles).map(opt).join("")}</optgroup>`
+    + `<optgroup label="Doubles">${CYLINDERS.filter(c => c.doubles).map(opt).join("")}</optgroup>`
+    + `<option value="custom">Custom…</option>`;
+}
+// Show the fields for the rig and reserve method, and lock size and pressure for a preset cylinder.
+function syncGearForm() {
+  const f = $("#plan-form"), ccr = f.rig.value === "ccr";
+  f.dataset.rig = f.rig.value;
+  f.dataset.reserve = f.reserveMode.value;
+  const custom = f.cylId.value === "custom";
+  f.cylCuft.readOnly = f.cylRatedPsi.readOnly = !custom;
+  $("#lbl-gas").textContent = ccr ? "Bailout gas" : "Gas";
+  $("#lbl-cyl").textContent = ccr ? "Bailout cylinder" : "Cylinder";
+  $("#title-gas").textContent = ccr ? "Bailout" : "Gas";
+  $("#title-reserve").textContent = ccr ? "Bailout plan" : "Reserve";
+  $("#lbl-tow").textContent = ccr ? "Ride home (ft/min)" : "Tow speed (ft/min)";
+}
+
+// Farthest point of the drawn route from the start, its depth, and minutes to get there.
+function routeFarthest() {
+  if (route.points.length < 2) return null;
+  const start = route.points[0];
+  let best = null, t = 0;
+  const speed = parseFloat($("#route-speed").value) || 100;
+  route.points.forEach((q, i) => {
+    if (i) t += distanceFt(route.points[i - 1], q) / speed;
+    const ft = distanceFt(start, q);
+    if (!best || ft > best.ft) best = { ft, min: t, depth: route.details[pkey(q)]?.depth ?? null, name: wpName(q) };
+  });
+  return best;
 }
 
 function renderPlan() {
@@ -1007,20 +1065,47 @@ function renderPlan() {
   state.lastPlan = { inputs: p, results: r };
   const entry = diveDateTime();
   const at = min => isFinite(min) ? timeStr(new Date(entry.getTime() + min * 60000)) : "–";
+  const ccr = p.rig === "ccr", res = r.reserve;
+  const cylName = cylinderById(p.cylId)?.name || `${fmt(p.cylCuft, 1)} cu ft`;
+  const gasOf = o2 => (+o2 === 21 ? "Air" : `EAN${o2}`);
+  // The drawn route, if any: reserve for its farthest point at the route's max depth.
+  const far = routeFarthest();
+  let routeLine = "";
+  if (far) {
+    const depths = route.points.map(q => route.details[pkey(q)]?.depth).filter(d => d != null);
+    const d = depths.length ? Math.round(Math.max(...depths)) : p.depthFt;
+    const rf = reserveAt({ ...p, depthFt: d }, far.ft);
+    routeLine = `<tr><td>Your route: farthest point ${fmt(far.ft / 3)} yd out, max ${fmt(d)} ft</td><td>${ccr
+      ? `${fmt(rf.cuft)} cu ft bailout (${fmt(rf.psi)} psi in your ${esc(cylName)})`
+      : `reserve ${fmt(rf.psi)} psi there`}</td></tr>`;
+  }
+  const scen = ccr
+    ? `Bail out at ${fmt(p.depthFt)} ft at the turn, ${fmt(p.problemMin)} min to sort it out, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), ride home at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current), then ascend. One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
+    : res.kind === "gue"
+      ? `GUE minimum gas, sized for the farthest point from shore: ${fmt(p.problemMin)} min solving the problem at ${fmt(p.depthFt)} ft, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), your buddy's scooter tows you home there at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current), then a GUE ascent (30 ft/min to half depth, then 10 ft/min). Two divers on your gas at ${fmt(p.stressSacCuftMin, 2)} cu ft/min each.`
+      : `Fixed ${fmt(p.reservePsi)} psi reserve.`;
+  $("#reserve-sub").textContent = ccr ? "rebreather bailout" : res.kind === "gue" ? "GUE minimum gas" : "";
+  $("#reserve-hint").textContent = scen;
+
   $("#plan-results").innerHTML = `
     <h2>Plan for ${esc(state.site.name)}</h2>
     <div class="results-grid">
       <div><div class="muted small">Turn point distance</div><div class="big">${fmt(ftToYd(r.distanceFt))} yd</div><div class="small muted">${fmt(r.distanceFt / 5280, 2)} mi from entry</div></div>
-      <div><div class="muted small">Turn at</div><div class="big">${fmt(r.turnMin)} min</div><div class="small muted">${at(r.turnMin)}, or at ${fmt(Math.floor(r.turnPsi / 50) * 50)} psi</div></div>
+      <div><div class="muted small">Turn at</div><div class="big">${fmt(r.turnMin)} min</div><div class="small muted">${at(r.turnMin)}${ccr ? "" : `, or at ${fmt(Math.ceil(r.turnPsi / 50) * 50)} psi`}</div></div>
       <div><div class="muted small">Scooter time</div><div class="big">${fmt(r.scooterMin)} min</div><div class="small muted">limited by ${r.limitedBy}</div></div>
-      <div><div class="muted small">Surface with</div><div class="big">${fmt(r.endPsi)} psi</div><div class="small muted">out at ${at(r.totalRuntimeMin)}, ${fmt(r.batteryLeftPct)}% battery left</div></div>
+      ${ccr
+        ? `<div><div class="muted small">Bailout needed</div><div class="big">${fmt(res.cuft)} cu ft</div><div class="small muted">${fmt(res.psi)} of ${fmt(p.startPsi)} psi in your ${esc(cylName)} (${esc(gasOf(p.o2Pct))})</div></div>`
+        : `<div><div class="muted small">Surface with</div><div class="big">${fmt(r.endPsi)} psi</div><div class="small muted">out at ${at(r.totalRuntimeMin)}, ${fmt(r.batteryLeftPct)}% battery left</div></div>`}
     </div>
     <table>
+      ${ccr ? "" : `<tr><td>Reserve at the turn ${res.kind === "gue" ? "(tow home)" : ""}</td><td><b>${fmt(res.psi)} psi</b> (${fmt(res.cuft)} cu ft in your ${esc(cylName)})</td></tr>
+      <tr><td>Reserve back at the exit</td><td>${fmt(r.endReservePsi)} psi</td></tr>`}
+      ${routeLine}
       <tr><td>Ground speed out / back</td><td>${fmt(r.outSpeedFtMin)} / ${fmt(r.backSpeedFtMin)} ft/min</td></tr>
-      <tr><td>Gas use at depth</td><td>${fmt(r.psiPerMin)} psi/min (${fmt(r.ata, 2)} ATA)</td></tr>
-      <tr><td>No-deco limit${p.o2Pct > 21 ? ` (EAD ${fmt(r.ead)} ft)` : ""}</td><td>${fmt(r.ndl)} min</td></tr>
-      <tr><td>Kick home from turn if DPV fails</td><td>${isFinite(r.kickBackMin) ? fmt(r.kickBackMin) + " min" : "not possible"}</td></tr>
-      <tr><td>Furthest turn you could kick home from</td><td>${fmt(ftToYd(r.kickSafeDistanceFt))} yd</td></tr>
+      ${ccr ? "" : `<tr><td>Gas use at depth</td><td>${fmt(r.psiPerMin)} psi/min (${fmt(r.ata, 2)} ATA)</td></tr>`}
+      <tr><td>No-deco limit${ccr ? ` (setpoint ${fmt(p.setpoint, 1)}, EAD ${fmt(r.ead)} ft)` : p.o2Pct > 21 ? ` (EAD ${fmt(r.ead)} ft)` : ""}</td><td>${fmt(r.ndl)} min</td></tr>
+      <tr><td>Kick home alone from turn if DPV fails</td><td>${isFinite(r.kickBackMin) ? fmt(r.kickBackMin) + " min" : "not possible"}</td></tr>
+      ${ccr ? "" : `<tr><td>Furthest turn you could kick home from</td><td>${fmt(ftToYd(r.kickSafeDistanceFt))} yd</td></tr>`}
     </table>
     ${r.warnings.map(w => `<div class="warn ${w.level}">${esc(w.text)}</div>`).join("")}`;
 }

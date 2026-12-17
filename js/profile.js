@@ -1,11 +1,13 @@
 // "My defaults": the diver's usual gear, scooter, gases and deco settings.
 // Saved to the account (or this browser in demo mode) and loaded into the planner on sign-in.
+import { CYLINDERS } from "./planner.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Planner fields that count as personal defaults (current is per-dive, so it is left out).
 export const DEFAULT_KEYS = ["depthFt", "o2Pct", "maxRuntimeMin", "dpvSpeedFtMin", "burnTimeMin", "batteryReservePct",
-  "swimSpeedFtMin", "cylCuft", "cylRatedPsi", "startPsi", "reservePsi", "sacCuftMin"];
+  "swimSpeedFtMin", "cylId", "cylCuft", "cylRatedPsi", "startPsi", "reservePsi", "sacCuftMin",
+  "rig", "reserveMode", "towSpeedFtMin", "stressSacCuftMin", "problemMin", "setpoint", "bailoutDepthFt"];
 
 const ROLES = ["Back gas", "Stage", "Deco", "Bailout"];
 const blankGas = () => ({ name: "", o2: 21, he: 0, cyl: "AL80", role: "Back gas" });
@@ -22,14 +24,14 @@ function gasRow(g, i) {
     <input data-k="name" value="${esc(g.name)}" placeholder="EAN50" aria-label="Gas name">
     <input data-k="o2" type="number" min="5" max="100" step="1" value="${esc(g.o2)}" aria-label="O2 percent" title="O2 %">
     <input data-k="he" type="number" min="0" max="95" step="1" value="${esc(g.he)}" aria-label="Helium percent" title="He %">
-    <input data-k="cyl" value="${esc(g.cyl)}" placeholder="AL40" aria-label="Cylinder">
+    <input data-k="cyl" value="${esc(g.cyl)}" placeholder="AL40" aria-label="Cylinder" list="cyl-names">
     <select data-k="role" aria-label="Use">${ROLES.map(r => `<option ${r === g.role ? "selected" : ""}>${r}</option>`).join("")}</select>
     <button type="button" class="icon-x" data-del="${i}" aria-label="Remove gas">×</button>
   </div>`;
 }
 
 function renderGases() {
-  $("#gas-list").innerHTML = `<div class="gas-row head"><span>Name</span><span>O2 %</span><span>He %</span><span>Cylinder</span><span>Use</span><span></span></div>`
+  $("#gas-list").innerHTML = `<datalist id="cyl-names">${CYLINDERS.map(c => `<option value="${c.name}">`).join("")}</datalist><div class="gas-row head"><span>Name</span><span>O2 %</span><span>He %</span><span>Cylinder</span><span>Use</span><span></span></div>`
     + gases.map(gasRow).join("");
   $("#gas-list").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { gases.splice(+b.dataset.del, 1); renderGases(); });
 }

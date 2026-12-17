@@ -365,3 +365,13 @@ li.ret .leg-n { background: var(--muted); }
 .sv-head { display: flex; justify-content: space-between; align-items: center; padding: .45rem .5rem .45rem .8rem; font-size: .85rem; }
 .sv-head .x { width: 28px; height: 28px; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); }
 .sv-panel iframe.sv { height: 280px; margin: 0; border-radius: 0; display: block; }
+
+/* Gear tab: show fields for the rig and reserve method in use */
+#plan-form:not([data-rig="ccr"]) .ccr-only,
+#plan-form[data-rig="ccr"] .oc-only,
+#plan-form[data-rig="ccr"] .fixed-only,
+#plan-form[data-reserve="gue"] .fixed-only,
+#plan-form[data-rig="oc"][data-reserve="fixed"] .gue-only { display: none; }
+#plan-form input[readonly] { color: var(--muted); }
+.reserve-box { border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; }
+.reserve-box .big { font-size: 1.2rem; }
