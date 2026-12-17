@@ -90,8 +90,10 @@ export async function savePlan(plan, id = null) {
     return row.id;
   }
   if (id) {
-    const { error } = await sb.from("dive_plans").update({ ...plan, updated_at: now }).eq("id", id);
+    const { data, error } = await sb.from("dive_plans").update({ ...plan, updated_at: now }).eq("id", id).select("id");
     if (error) throw new Error(friendlyDb(error));
+    // Row Level Security turns a blocked update into "0 rows changed" with no error, so check.
+    if (!data?.length) throw new Error("That plan couldn't be updated (it may belong to someone else). Use Save as new.");
     return id;
   }
   const { data, error } = await sb.from("dive_plans").insert(plan).select("id").single();
