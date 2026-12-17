@@ -378,3 +378,5 @@ li.ret .leg-n { background: var(--muted); }
 .reserve-box .big { font-size: 1.2rem; }
 
 .gpark { height: 260px; }
+.results-grid .short .big { color: var(--poor); }
+.ok-note { font-size: .85rem; color: var(--good); margin-top: .6rem; }

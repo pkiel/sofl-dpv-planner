@@ -199,7 +199,8 @@
             <div class="section-title">Dive</div>
             <div class="row">
               <div class="field"><label>Rig</label><select name="rig"><option value="oc">Open circuit</option><option value="ccr">CCR</option></select></div>
-              <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" max="200" step="1"></div>
+              <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" max="200" step="1" title="Used when the route has no depths"></div>
+              <div class="field"><label>Distance out (yd)</label><input type="number" name="plannedOutYd" min="0" step="50" title="Farthest point from shore, used when no route is drawn"></div>
               <div class="field"><label id="lbl-gas">Gas</label><select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option><option value="50">EAN50</option></select></div>
               <div class="field ccr-only"><label>Setpoint (ppO2)</label><input type="number" name="setpoint" min="0.7" max="1.4" step="0.1"></div>
               <div class="field"><label>Max runtime</label><input type="number" name="maxRuntimeMin" min="0" step="1" title="Minutes, 0 = no limit"></div>
@@ -268,7 +269,7 @@
               <div class="field"><label>Last stop (ft)</label><input type="number" name="lastStopFt" min="0" max="30" step="5"></div>
             </div>
             <div class="field"><label>Deco notes</label><input name="decoNotes" placeholder="Switch to EAN50 at 70 ft, 1 min deep stop"></div>
-            <p class="hint" style="margin-top:.6rem">The planner above does recreational no-deco math only. Gases and deco settings here are carried onto your plan sheets for your buddy.</p>
+            <p class="hint" style="margin-top:.6rem">The planner does not plan or limit deco. Gases and deco settings here are carried onto your plan sheets for your buddy.</p>
             <div class="actions-row">
               <button type="button" id="btn-save-defaults" class="btn">Save as my defaults</button>
               <span class="small muted">Saves the gear, scooter and gas numbers above too.</span>
