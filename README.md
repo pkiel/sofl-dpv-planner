@@ -10,6 +10,8 @@ A free, static web app for planning scooter (DPV) beach dives in South Florida.
 - **Suggest a dive:** describe what you want to see (or tick boxes) and get beach sites and wrecks you can reach at your scoot speed. It's rule-based for now and built so an AI chat can be added later.
 - **Getting there:** nearest public parking, Google Maps directions and Street View.
 - **Saved plans:** each user's plans, routes included, are private to them.
+- **Best days to dive:** the Conditions tab shows the next 7 days at your site, each day's best entry window (Good / Fair / Poor, held for at least 2 hours in daylight, high tide noted) and why. Click a day to load it.
+- **Email alerts:** each diver picks sites, Good or Good-or-Fair, entry hours and dive days, then gets an email the night a window opens up in the next 7 days, a heads-up if one falls apart, and/or a weekly outlook.
 
 Everything runs on free tiers: GitHub Pages (hosting), Supabase Free (logins and database), and keyless public data APIs.
 
@@ -45,6 +47,20 @@ Google users still need an invite code: after their first Google sign-in, the si
 ### 5. Street View inside the page (optional)
 Without a key, Street View opens in a new tab. To show it inside the page, create a **Maps Embed API** key in Google Cloud (the Embed API has no per-use charge, but Google requires a billing account on the project), restrict it to `https://dive.patrickmkiel.com/*`, and paste it into `GOOGLE_MAPS_EMBED_KEY` in `js/config.js`.
 
+### 6. Dive-window email alerts (optional, free)
+A GitHub Action (`.github/workflows/dive-alerts.yml`) runs just after midnight Florida time, checks every diver's sites with the same rules as the Conditions tab, and sends the emails from a Gmail account. Settings live in the `forecast_alerts` table (section 11 of `supabase/schema.sql`, so re-run that file once).
+
+1. **Gmail app password.** On the Google account that will send the emails (2-Step Verification must be on), open https://myaccount.google.com/apppasswords, create one named "Dive alerts", and copy the 16 characters.
+2. **Supabase secret key.** Supabase **Project Settings → API Keys**: copy a **secret** key (`sb_secret_…`), or the legacy `service_role` key. This key bypasses row-level security, so it only ever goes into GitHub secrets, never into the site code.
+3. **GitHub secrets.** Repo **Settings → Secrets and variables → Actions → New repository secret**, add:
+   - `SUPABASE_SERVICE_ROLE_KEY`: the key from step 2
+   - `SMTP_USER`: the Gmail address
+   - `SMTP_PASS`: the app password from step 1
+   Optional **Variables** (same page, Variables tab): `MAIL_FROM` (e.g. `Dive Planner <you@gmail.com>`), `SMTP_HOST` / `SMTP_PORT` for a provider other than Gmail, `SITE_URL`.
+4. **Test it.** Repo **Actions → Dive-window alerts → Run workflow**. Leave *Dry run* ticked to see the emails in the log, or untick it and put your own address in *Only check this diver* to get a real one.
+
+Notes: GitHub schedules run in UTC and can start a few minutes late, so the job is scheduled at 04:05 and 05:05 UTC and only the run that lands just after midnight in Florida does anything. Gmail allows about 500 emails a day, which is plenty for a crew. On a public repo GitHub pauses scheduled workflows after 60 days with no commits; it emails you first, and one click on **Enable workflow** turns it back on.
+
 ## Giving people access
 - **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
 - **Invite link:** share `https://dive.patrickmkiel.com/?invite=reef-crew`. The sign-up form opens with the code filled in. Each code allows 25 sign-ups by default.
@@ -79,6 +95,8 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 - `index.html`, `css/style.css`: the page
 - `js/app.js`: UI wiring
 - `js/data.js`: NOAA, Open-Meteo and NWS feeds, plus the conditions rating
+- `js/forecast.js`: 7-day dive windows (shared by the page and the email job)
+- `scripts/alerts/send-alerts.mjs`, `.github/workflows/dive-alerts.yml`: nightly email alerts
 - `js/planner.js`: DPV, gas and no-deco math (pure functions)
 - `js/layers.js`: reef map, wreck, bathymetry and basemap layers plus depth/habitat lookups
 - `js/route.js`, `js/geo.js`: waypoint legs, headings and times

@@ -223,3 +223,22 @@ export async function deleteSpot(id) {
   const { error } = await sb.from("parking_spots").delete().eq("id", id);
   if (error) throw new Error(friendlyDb(error));
 }
+
+// ---- Dive-window email alerts (one row per diver; the nightly job sends the emails) ----
+const LS_ALERTS = "dpv_alerts_v1";
+export const ALERT_FIELDS = ["enabled", "email", "sites", "min_level", "earliest_hour", "latest_hour", "min_hours", "dive_days", "daily", "only_new", "weekly", "weekly_day"];
+
+export async function loadAlerts() {
+  if (demoMode) return JSON.parse(localStorage.getItem(LS_ALERTS) || "null");
+  const { data, error } = await sb.from("forecast_alerts").select(ALERT_FIELDS.join(",")).maybeSingle();
+  if (error) throw new Error(friendlyDb(error));
+  return data;
+}
+
+export async function saveAlerts(prefs) {
+  const row = Object.fromEntries(ALERT_FIELDS.map(k => [k, prefs[k]]));
+  if (demoMode) { localStorage.setItem(LS_ALERTS, JSON.stringify(row)); return; }
+  const me = (await currentUser())?.id;
+  const { error } = await sb.from("forecast_alerts").upsert({ ...row, user_id: me, updated_at: new Date().toISOString() });
+  if (error) throw new Error(friendlyDb(error));
+}
