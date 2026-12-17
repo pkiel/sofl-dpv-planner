@@ -506,6 +506,19 @@ function redrawRoute() {
   fetchRouteDetails();
   loadEntrySuggestions();
   refreshParking();
+  syncSiteToEntry();
+}
+
+// Conditions, tides and the saved plan follow the actual entry point: when the entry is moved more
+// than about a mile from the selected beach, switch to the nearest known beach or a custom spot.
+function syncSiteToEntry() {
+  const e = route.points[0];
+  if (!e || distanceFt(e, [state.site.lat, state.site.lon]) < 5280) return;
+  let best = null;
+  for (const s of SITES) { const d = distanceFt(e, [s.lat, s.lon]); if (!best || d < best.d) best = { s, d }; }
+  const site = best && best.d < 5280 ? best.s : customSite(...e);
+  $("#site-select").value = site.id;
+  selectSite(site, { keepRoute: true });
 }
 
 // Zoom to show the entry and every stop.
@@ -1120,7 +1133,8 @@ function currentPlanRecord() {
   const stops = route.points.map(p => ({ name: wpName(p) || null, depth: route.details[pkey(p)]?.depth ?? null }));
   return {
     name,
-    site: { id: state.site.id, name: state.site.name, lat: state.site.lat, lon: state.site.lon },
+    // The entry actually used (dragged, suggested or boat drop), not just the beach picked in the dropdown.
+    site: { id: state.site.id, name: startLabel(), lat: route.points[0]?.[0] ?? state.site.lat, lon: route.points[0]?.[1] ?? state.site.lon, area: state.site.name },
     dive_date: $("#dive-date").value,
     dive_time: $("#dive-time").value,
     inputs: {

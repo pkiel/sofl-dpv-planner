@@ -61,7 +61,9 @@ export function sheetHTML(plan, { url = "" } = {}) {
   const speed = rt.speedFtMin || 100;
   const r = points.length > 1 ? buildLegs(points, { speedFtMin: speed, returnMode: rt.returnMode || "retrace" }) : null;
   const n = points.length - 1;
-  const startName = rt.start === "boat" ? "Boat drop" : "Entry";
+  // Entry = first route point (older saved plans stored the dropdown beach in plan.site).
+  const entry = points[0] || (plan.site?.lat != null ? [plan.site.lat, plan.site.lon] : null);
+  const startName = (points[0] && nameOf(points[0])) || (rt.start === "boat" ? "Boat drop" : "Entry");
   const label = p => {
     const i = points.findIndex(q => q[0] === p[0] && q[1] === p[1]);
     if (i <= 0) return startName;
@@ -99,9 +101,9 @@ export function sheetHTML(plan, { url = "" } = {}) {
       <div>
         <div class="sheet-kicker">DPV dive plan</div>
         <h1>${esc(plan.name)}</h1>
-        <div class="muted">${esc(plan.site?.name)}${plan.dive_date ? " · " + esc(niceDate(plan.dive_date, plan.dive_time)) : ""}</div>
+        <div class="muted">${esc(startName === "Entry" ? plan.site?.name : startName)}${plan.site?.area && plan.site.area !== startName ? ` near ${esc(plan.site.area)}` : ""}${plan.dive_date ? " · " + esc(niceDate(plan.dive_date, plan.dive_time)) : ""}</div>
       </div>
-      <div class="sheet-by muted small">${plan.owner_name ? `Planned by ${esc(plan.owner_name)}<br>` : ""}${rt.start === "boat" ? "Boat drop" : "Beach entry"}${plan.site?.lat ? `<br>${fmt(plan.site.lat, 4)}, ${fmt(plan.site.lon, 4)}` : ""}</div>
+      <div class="sheet-by muted small">${plan.owner_name ? `Planned by ${esc(plan.owner_name)}<br>` : ""}${rt.start === "boat" ? "Boat drop" : "Beach entry"}${entry ? `<br>${fmt(entry[0], 4)}, ${fmt(entry[1], 4)}` : ""}</div>
     </header>
 
     <div class="sheet-kpis">${kpis.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
