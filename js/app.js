@@ -1,6 +1,6 @@
 import { SITES, customSite } from "./sites.js";
 import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, rateConditions } from "./data.js";
-import { planDive, reserveAt, DEFAULT_PLAN, TEXT_KEYS, CYLINDERS, cylinderById, FT_PER_MIN_PER_KNOT } from "./planner.js";
+import { planDive, reserveAt, gasPool, gaugeReading, DEFAULT_PLAN, TEXT_KEYS, CYLINDERS, cylinderById, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
 import { makeBaseLayers, makeReefLayer, makeContourLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
@@ -193,7 +193,12 @@ function startApp() {
     syncGearForm();
     renderPlan(); renderRoute();
   };
-  form.rig.onchange = form.reserveMode.onchange = syncGearForm;
+  form.stageCylId.onchange = () => {
+    const c = cylinderById(form.stageCylId.value);
+    if (c) form.stageStartPsi.value = c.psi;
+    syncGearForm(); renderPlan(); renderRoute();
+  };
+  form.rig.onchange = form.reserveMode.onchange = form.stageCount.onchange = syncGearForm;
   wireProfile();
   loadDefaults();
   $("#btn-save-defaults").onclick = saveDefaults;
@@ -742,20 +747,21 @@ function renderRoute() {
   const scootMin = isFinite(r.totalCurrentMin) && opts.currentKn ? r.totalCurrentMin : r.totalStillMin;
   const ata = (maxDepth ?? p.depthFt) / 33 + 1;
   const ccr = p.rig === "ccr";
-  const gasPsi = ccr ? 0 : p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * scootMin;
-  const endPsi = p.startPsi - gasPsi;
+  const pool = gasPool(p).total;
+  const endCuft = pool - (ccr ? 0 : p.sacCuftMin * ata * scootMin);
   const far = routeFarthest();
   const dp = { ...p, depthFt: Math.round(maxDepth ?? p.depthFt) };
   const resFar = reserveAt(dp, far?.ft || 0), resEnd = reserveAt(dp, 0);
   const warn = [];
   if (scootMin > batteryUsable) warn.push(`Route needs ${Math.round(scootMin)} min of scooting but you only have ${Math.round(batteryUsable)} min before your battery reserve.`);
   if (ccr) {
-    if (resFar.psi > p.startPsi) warn.push(`Bailing out ${fmt((far?.ft || 0) / 3)} yd out at ${dp.depthFt} ft takes about ${fmt(resFar.cuft)} cu ft. Your bailout holds ${fmt(p.startPsi / (p.cylRatedPsi / p.cylCuft))} cu ft.`);
+    if (resFar.cuft > pool) warn.push(`Bailing out ${fmt((far?.ft || 0) / 3)} yd out at ${dp.depthFt} ft takes about ${fmt(resFar.cuft)} cu ft. Your bailout holds ${fmt(pool)} cu ft.`);
   } else {
     // Gas at the farthest point, scooting out at the route speed.
-    const farPsi = p.startPsi - p.sacCuftMin * ata * (p.cylRatedPsi / p.cylCuft) * (far?.min || 0);
-    if (far && farPsi < resFar.psi) warn.push(`At the farthest point (${fmt(far.ft / 3)} yd out, ${dp.depthFt} ft) you'd have about ${fmt(farPsi)} psi, under the ${resFar.psi} psi ${resFar.kind === "gue" ? "you need for a tow home" : "reserve"}.`);
-    else if (endPsi < resEnd.psi) warn.push(`At ${dp.depthFt} ft this route would bring you back with about ${Math.round(endPsi)} psi, under your ${resEnd.psi} psi reserve.`);
+    const farCuft = pool - p.sacCuftMin * ata * (far?.min || 0);
+    const cf = c => `${fmt(c)} cu ft (${gaugeReading(p, c)})`;
+    if (far && farCuft < resFar.cuft) warn.push(`At the farthest point (${fmt(far.ft / 3)} yd out, ${dp.depthFt} ft, ${fmt(far.min)} min in at ${fmt(parseFloat($("#route-speed").value) || 100)} ft/min) you'd have about ${cf(farCuft)}, under the ${cf(resFar.cuft)} ${resFar.kind === "gue" ? "min gas for a tow home" : "reserve"}.`);
+    else if (endCuft < resEnd.cuft) warn.push(`At ${dp.depthFt} ft this route would bring you back with about ${cf(endCuft)}, under your ${cf(resEnd.cuft)} reserve.`);
   }
   if (!isFinite(r.totalCurrentMin) && opts.currentKn) warn.push("Some legs point into a current your scoot speed can't beat.");
   const allKnown = route.points.every(q => det(q).known);
@@ -1111,12 +1117,14 @@ function fillCylinders() {
   $("#cyl-select").innerHTML = `<optgroup label="Single">${CYLINDERS.filter(c => !c.doubles).map(opt).join("")}</optgroup>`
     + `<optgroup label="Doubles">${CYLINDERS.filter(c => c.doubles).map(opt).join("")}</optgroup>`
     + `<option value="custom">Custom…</option>`;
+  $("#stage-cyl-select").innerHTML = CYLINDERS.filter(c => !c.doubles).map(opt).join("");
 }
 // Show the fields for the rig and reserve method, and lock size and pressure for a preset cylinder.
 function syncGearForm() {
   const f = $("#plan-form"), ccr = f.rig.value === "ccr";
   f.dataset.rig = f.rig.value;
   f.dataset.reserve = f.reserveMode.value;
+  f.dataset.stages = f.stageCount.value;
   const custom = f.cylId.value === "custom";
   f.cylCuft.readOnly = f.cylRatedPsi.readOnly = !custom;
   $("#lbl-gas").textContent = ccr ? "Bailout gas" : "Gas";
@@ -1159,8 +1167,8 @@ function renderPlan() {
     const d = depths.length ? Math.round(Math.max(...depths)) : p.depthFt;
     const rf = reserveAt({ ...p, depthFt: d }, far.ft);
     routeLine = `<tr><td>Your route: farthest point ${fmt(far.ft / 3)} yd out, max ${fmt(d)} ft</td><td>${ccr
-      ? `${fmt(rf.cuft)} cu ft bailout (${fmt(rf.psi)} psi in your ${esc(cylName)})`
-      : `reserve ${fmt(rf.psi)} psi there`}</td></tr>`;
+      ? `${fmt(rf.cuft)} cu ft bailout (${esc(gaugeReading(p, rf.cuft))})`
+      : `min gas ${fmt(rf.cuft)} cu ft there (${esc(gaugeReading(p, rf.cuft))})`}</td></tr>`;
   }
   const scen = ccr
     ? `Bail out at ${fmt(p.depthFt)} ft at the turn, ${fmt(p.problemMin)} min to sort it out, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), ride home at ${fmt(p.towSpeedFtMin)} ft/min (${isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible"} with the current) to shore. One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
@@ -1169,23 +1177,26 @@ function renderPlan() {
       : `Fixed ${fmt(p.reservePsi)} psi reserve.`;
   $("#reserve-sub").textContent = ccr ? "rebreather bailout" : res.kind === "gue" ? "min gas" : "";
   $("#reserve-hint").textContent = scen;
+  const gp = gasPool(p);
+  $("#stage-hint").textContent = gp.n ? `${fmt(gp.n)}x ${gp.stageName} add ${fmt(gp.stage)} cu ft to your ${fmt(gp.back)} cu ft ${ccr ? "bailout" : "back gas"}. The plan pools all of it; gauge readings assume you breathe the stage${gp.n > 1 ? "s" : ""} first.` : "";
 
   $("#plan-results").innerHTML = `
     <h2>Plan for ${esc(state.site.name)}</h2>
     <div class="results-grid">
       <div><div class="muted small">Turn point distance</div><div class="big">${fmt(ftToYd(r.distanceFt))} yd</div><div class="small muted">${fmt(r.distanceFt / 5280, 2)} mi from entry</div></div>
-      <div><div class="muted small">Turn at</div><div class="big">${fmt(r.turnMin)} min</div><div class="small muted">${at(r.turnMin)}${ccr ? "" : `, or at ${fmt(Math.ceil(r.turnPsi / 50) * 50)} psi`}</div></div>
+      <div><div class="muted small">Turn at</div><div class="big">${fmt(r.turnMin)} min</div><div class="small muted">${at(r.turnMin)}${ccr ? "" : `, or at ${esc(gaugeReading(p, r.turnCuft))}`}</div></div>
       <div><div class="muted small">Scooter time</div><div class="big">${fmt(r.scooterMin)} min</div><div class="small muted">limited by ${r.limitedBy}</div></div>
       ${ccr
-        ? `<div><div class="muted small">Bailout needed</div><div class="big">${fmt(res.cuft)} cu ft</div><div class="small muted">${fmt(res.psi)} of ${fmt(p.startPsi)} psi in your ${esc(cylName)} (${esc(gasOf(p.o2Pct))})</div></div>`
-        : `<div><div class="muted small">Surface with</div><div class="big">${fmt(r.endPsi)} psi</div><div class="small muted">out at ${at(r.totalRuntimeMin)}, ${fmt(r.batteryLeftPct)}% battery left</div></div>`}
+        ? `<div><div class="muted small">Bailout needed</div><div class="big">${fmt(res.cuft)} cu ft</div><div class="small muted">of ${fmt(r.totalCuft)} cu ft carried (${esc(gasOf(p.o2Pct))})</div></div>`
+        : `<div><div class="muted small">Surface with</div><div class="big">${fmt(r.endCuft)} cu ft</div><div class="small muted">${esc(gaugeReading(p, r.endCuft))}</div><div class="small muted">out at ${at(r.totalRuntimeMin)}, ${fmt(r.batteryLeftPct)}% battery left</div></div>`}
     </div>
     <table>
-      ${ccr ? "" : `<tr><td>Reserve at the turn ${res.kind === "gue" ? "(tow home)" : ""}</td><td><b>${fmt(res.psi)} psi</b> (${fmt(res.cuft)} cu ft in your ${esc(cylName)})</td></tr>
-      <tr><td>Reserve back at the exit</td><td>${fmt(r.endReservePsi)} psi</td></tr>`}
+      ${ccr ? "" : `<tr><td>Reserve at the turn ${res.kind === "gue" ? "(tow home)" : ""}</td><td><b>${fmt(res.cuft)} cu ft</b> (${esc(gaugeReading(p, res.cuft))})</td></tr>
+      <tr><td>Reserve back at the exit</td><td>${fmt(r.endReserveCuft)} cu ft (${esc(gaugeReading(p, r.endReserveCuft))})</td></tr>`}
+      <tr><td>Gas carried</td><td>${fmt(r.totalCuft)} cu ft${p.stageCount > 0 ? ` (${esc(cylName)} + ${fmt(p.stageCount)}x ${esc(gasPool(p).stageName)})` : ""}</td></tr>
       ${routeLine}
       <tr><td>Ground speed out / back</td><td>${fmt(r.outSpeedFtMin)} / ${fmt(r.backSpeedFtMin)} ft/min</td></tr>
-      ${ccr ? "" : `<tr><td>Gas use at depth</td><td>${fmt(r.psiPerMin)} psi/min (${fmt(r.ata, 2)} ATA)</td></tr>`}
+      ${ccr ? "" : `<tr><td>Gas use at depth</td><td>${fmt(p.sacCuftMin * r.ata, 2)} cu ft/min (${fmt(r.ata, 2)} ATA)</td></tr>`}
       <tr><td>No-deco limit${ccr ? ` (setpoint ${fmt(p.setpoint, 1)}, EAD ${fmt(r.ead)} ft)` : p.o2Pct > 21 ? ` (EAD ${fmt(r.ead)} ft)` : ""}</td><td>${fmt(r.ndl)} min</td></tr>
       <tr><td>Kick home alone from turn if DPV fails</td><td>${isFinite(r.kickBackMin) ? fmt(r.kickBackMin) + " min" : "not possible"}</td></tr>
       ${ccr ? "" : `<tr><td>Furthest turn you could kick home from</td><td>${fmt(ftToYd(r.kickSafeDistanceFt))} yd</td></tr>`}

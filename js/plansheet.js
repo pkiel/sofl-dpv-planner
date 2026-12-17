@@ -1,7 +1,7 @@
 // Printable plan sheet: one page a buddy can read, print or save as PDF.
 // Built only from a saved-plan record, so it works for your own plans, shared plans and share links.
 import { buildLegs, compassWord } from "./route.js";
-import { planDive, reserveAt, cylinderLabel, DEFAULT_PLAN } from "./planner.js";
+import { planDive, reserveAt, cylinderLabel, gasPool, gaugeReading, DEFAULT_PLAN } from "./planner.js";
 import { distanceFt } from "./geo.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -72,6 +72,7 @@ export function sheetHTML(plan, { url = "" } = {}) {
   const depths = stops.map(s => s.depth).filter(d => d != null);
   const maxDepth = depths.length ? Math.max(...depths) : inputs.depthFt;
   const ccr = inputs.rig === "ccr";
+  const pool = gasPool(inputs);
   // Reserve / bailout for the farthest stop from the start, at the plan's max depth.
   const farFt = points.length > 1 ? Math.max(...points.map(q => distanceFt(points[0], q))) : gas.distanceFt;
   const farRes = reserveAt({ ...inputs, depthFt: Math.round(maxDepth) }, farFt);
@@ -89,7 +90,7 @@ export function sheetHTML(plan, { url = "" } = {}) {
     ["Scoot time", r ? `${fmt(r.totalStillMin)} min` : `${fmt(plan.results?.scooterMin)} min`],
     ["Turn at", r?.turnAt ? `${fmt(r.turnAt.stillMin)} min` : `${fmt(gas.turnMin)} min`],
     ["Max depth", `${fmt(maxDepth)} ft`],
-    ccr ? ["Bailout", `${fmt(farRes.cuft)} cu ft`] : ["Turn pressure", `${fmt(Math.ceil(gas.turnPsi / 50) * 50)} psi`]
+    ccr ? ["Bailout", `${fmt(farRes.cuft)} cu ft`] : ["Turn gas", esc(gaugeReading(inputs, gas.turnCuft))]
   ];
 
   const gases = (diver.gases || []).filter(g => g.name || g.o2);
@@ -123,11 +124,11 @@ export function sheetHTML(plan, { url = "" } = {}) {
         <table class="sheet-table kv">
           ${row("Rig", ccr ? `Rebreather, setpoint ${fmt(inputs.setpoint, 1)}` : "Open circuit")}
           ${row(ccr ? "Bailout gas" : "Gas", `${gasName(inputs.o2Pct)}${inputs.o2Pct > 21 ? `, MOD ${fmt(gas.mod)} ft` : ""}`)}
-          ${row(ccr ? "Bailout cylinder" : "Cylinder", `${esc(cylinderLabel(inputs))}, start ${fmt(inputs.startPsi)} psi`)}
+          ${row(ccr ? "Bailout cylinder" : "Cylinder", `${esc(cylinderLabel(inputs))}, start ${fmt(inputs.startPsi)} psi${pool.n ? ` + ${pool.n}x ${esc(pool.stageName)} at ${fmt(inputs.stageStartPsi)} psi (${fmt(pool.total)} cu ft total)` : ""}`)}
           ${ccr
-            ? row("Bailout needed", `${fmt(farRes.cuft)} cu ft (${fmt(farRes.psi)} psi) from ${fmt(farFt / 3)} yd out at ${fmt(maxDepth)} ft, riding home at ${fmt(inputs.bailoutDepthFt)} ft`)
+            ? row("Bailout needed", `${fmt(farRes.cuft)} cu ft (${esc(gaugeReading(inputs, farRes.cuft))}) from ${fmt(farFt / 3)} yd out at ${fmt(maxDepth)} ft, riding home at ${fmt(inputs.bailoutDepthFt)} ft`)
             : row("Reserve", farRes.kind === "gue"
-              ? `${fmt(farRes.psi)} psi at the farthest point (${fmt(farFt / 3)} yd, towed home at ${fmt(inputs.bailoutDepthFt)} ft, ${fmt(inputs.towSpeedFtMin)} ft/min), ${fmt(gas.endReservePsi)} psi at the exit`
+              ? `${fmt(farRes.cuft)} cu ft (${esc(gaugeReading(inputs, farRes.cuft))}) at the farthest point (${fmt(farFt / 3)} yd, towed home at ${fmt(inputs.bailoutDepthFt)} ft, ${fmt(inputs.towSpeedFtMin)} ft/min), ${esc(gaugeReading(inputs, gas.endReserveCuft))} at the exit`
               : `${fmt(inputs.reservePsi)} psi`)}
           ${ccr ? "" : row("SAC", `${fmt(inputs.sacCuftMin, 2)} cu ft/min, stressed ${fmt(inputs.stressSacCuftMin, 2)}`)}
           ${ccr ? "" : row("Gas use at depth", `${fmt(gas.psiPerMin)} psi/min`)}

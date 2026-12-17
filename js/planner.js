@@ -73,12 +73,38 @@ export const DEFAULT_PLAN = {
   stressSacCuftMin: 0.75, // per diver, while sorting out a problem
   problemMin: 1,          // time at depth to sort out the problem before heading home
   sacCuftMin: 0.6,
+  stageCount: 0,          // stage bottles carried to add volume on top of back gas
+  stageCylId: "al80",
+  stageStartPsi: 3000,
   o2Pct: 21,
   setpoint: 1.2,          // CCR loop ppO2
   bailoutDepthFt: 33,     // climb to 2 ATA for the tow / bailout ride home
   maxRuntimeMin: 0         // 0 = no limit
 };
-export const TEXT_KEYS = ["rig", "currentMode", "cylId", "reserveMode"];
+export const TEXT_KEYS = ["rig", "currentMode", "cylId", "reserveMode", "stageCylId"];
+
+// Gas carried, in cu ft: back gas (or bailout) at its start pressure plus any stages at theirs.
+export function gasPool(p) {
+  const back = p.startPsi * p.cylCuft / p.cylRatedPsi;
+  const sc = cylinderById(p.stageCylId) || cylinderById("al80");
+  const n = Math.max(0, Math.round(p.stageCount || 0));
+  const perStage = sc.cuft * (p.stageStartPsi || sc.psi) / sc.psi;
+  return { back, perStage, n, stage: n * perStage, total: back + n * perStage, stageCuftPerPsi: sc.cuft / sc.psi, stageName: sc.name };
+}
+// With stages, the math runs on one pooled volume: "psi" becomes a share of the total gas,
+// scaled so the start pressure still reads startPsi. Without stages nothing changes.
+function pooled(p) {
+  if (p._pooled || !(p.stageCount > 0)) return p;
+  return { ...p, cylCuft: gasPool(p).total, cylRatedPsi: p.startPsi, _pooled: true };
+}
+// What the gauges read with `cuft` left in total, breathing the stages first.
+export function gaugeReading(p, cuft) {
+  const g = gasPool(p), r50 = v => Math.max(0, Math.round(v / 50) * 50);
+  const backPsi = c => r50(c * p.cylRatedPsi / p.cylCuft);
+  if (!g.n) return `${backPsi(cuft)} psi`;
+  if (cuft >= g.back) return `stage${g.n > 1 ? "s" : ""} at ${r50((cuft - g.back) / g.n / g.stageCuftPerPsi)} psi, back gas full`;
+  return `stage${g.n > 1 ? "s" : ""} used, back gas at ${backPsi(cuft)} psi`;
+}
 
 const ata = ft => ft / 33 + 1;
 
@@ -115,6 +141,7 @@ export function reserveModel(p, homeSpeedFtMin) {
 
 // Reserve needed at `distanceFt` from shore, in cu ft and psi (rounded up to 50 psi), plus time home.
 export function reserveAt(p, distanceFt) {
+  p = pooled(p);
   const c = p.currentKn * FT_PER_MIN_PER_KNOT;
   const home = groundSpeeds(p.towSpeedFtMin, c, p.currentMode).back;
   const m = reserveModel(p, home);
@@ -124,7 +151,7 @@ export function reserveAt(p, distanceFt) {
 }
 
 export function planDive(input) {
-  const p = { ...DEFAULT_PLAN, ...input };
+  const p = pooled({ ...DEFAULT_PLAN, ...input });
   const ccr = p.rig === "ccr";
   const warnings = [];
   const o2 = p.o2Pct / 100;
@@ -212,6 +239,8 @@ export function planDive(input) {
     scooterMin, turnMin, distanceFt,
     outSpeedFtMin: g.out, backSpeedFtMin: g.back,
     ata: ataD, psiPerMin, gasBottomMin, ascentPsi, turnPsi, endPsi,
+    psiPerCuft, totalCuft: p.startPsi / psiPerCuft,
+    turnCuft: turnPsi / psiPerCuft, endCuft: endPsi / psiPerCuft, endReserveCuft: r0.fixed,
     reserve, endReservePsi: Math.ceil(r0.fixed * psiPerCuft / 50) * 50,
     ndl, ead, mod, batteryUsableMin, batteryLeftPct,
     kickBackMin, kickShorePsi, kickSafeDistanceFt,

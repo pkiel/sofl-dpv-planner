@@ -7,7 +7,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Planner fields that count as personal defaults (current is per-dive, so it is left out).
 export const DEFAULT_KEYS = ["depthFt", "o2Pct", "maxRuntimeMin", "dpvSpeedFtMin", "burnTimeMin", "batteryReservePct",
   "swimSpeedFtMin", "cylId", "cylCuft", "cylRatedPsi", "startPsi", "reservePsi", "sacCuftMin",
-  "rig", "reserveMode", "towSpeedFtMin", "stressSacCuftMin", "problemMin", "setpoint", "bailoutDepthFt"];
+  "rig", "reserveMode", "towSpeedFtMin", "stressSacCuftMin", "problemMin", "setpoint", "bailoutDepthFt",
+  "stageCount", "stageCylId", "stageStartPsi"];
 
 const ROLES = ["Back gas", "Stage", "Deco", "Bailout"];
 const blankGas = () => ({ name: "", o2: 21, he: 0, cyl: "AL80", role: "Back gas" });

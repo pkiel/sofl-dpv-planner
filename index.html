@@ -233,6 +233,12 @@
               <div class="field"><label>Start psi</label><input type="number" name="startPsi" min="500" step="50"></div>
               <div class="field oc-only"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05" title="Your normal relaxed SAC"></div>
             </div>
+            <div class="row">
+              <div class="field"><label>Stages</label><select name="stageCount"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+              <div class="field stage-only"><label>Stage cylinder</label><select name="stageCylId" id="stage-cyl-select"></select></div>
+              <div class="field stage-only"><label>Stage start psi</label><input type="number" name="stageStartPsi" min="500" step="50"></div>
+            </div>
+            <p class="hint stage-only" id="stage-hint"></p>
             <div class="section-title"><span id="title-reserve">Reserve</span> <span class="muted" id="reserve-sub"></span></div>
             <div class="row">
               <div class="field wide oc-only"><label>Method</label><select name="reserveMode"><option value="gue">Min gas</option><option value="fixed">Fixed psi</option></select></div>

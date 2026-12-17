@@ -371,7 +371,8 @@ li.ret .leg-n { background: var(--muted); }
 #plan-form[data-rig="ccr"] .oc-only,
 #plan-form[data-rig="ccr"] .fixed-only,
 #plan-form[data-reserve="gue"] .fixed-only,
-#plan-form[data-rig="oc"][data-reserve="fixed"] .gue-only { display: none; }
+#plan-form[data-rig="oc"][data-reserve="fixed"] .gue-only,
+#plan-form[data-stages="0"] .stage-only { display: none; }
 #plan-form input[readonly] { color: var(--muted); }
 .reserve-box { border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; }
 .reserve-box .big { font-size: 1.2rem; }
