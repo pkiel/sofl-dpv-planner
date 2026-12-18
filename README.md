@@ -52,7 +52,7 @@ Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks
 
 1. **Resend.** Sign up at resend.com. Under **Domains**, add `patrickmkiel.com` and add the DNS records it shows at your domain registrar (they sit on a `send` subdomain and don't touch your site). Then under **API Keys**, create a key with **Sending access** only, limited to that domain. Until the domain is verified, Resend only delivers to your own sign-up address.
 2. **Deploy the function.** Supabase **Edge Functions → Deploy a new function → Via Editor**, name it `dive-alerts`, replace the sample with the whole of `supabase/functions/dive-alerts/index.ts`, and click **Deploy**. On the function's page, turn **off** "Enforce JWT verification" (the nightly job calls it without a key; without the project's secret key the function can only do the normal once-a-night run).
-3. **Secrets.** **Edge Functions → Secrets**: add `RESEND_API_KEY` (the Resend key) and `MAIL_FROM` (for example `Dive Planner <alerts@patrickmkiel.com>`). Supabase already gives the function its own URL and database key.
+3. **Secrets.** **Edge Functions → Secrets**: add `RESEND_API_KEY` (the Resend key). Emails come from `Dive Planner <alerts@patrickmkiel.com>`; add `MAIL_FROM` only to change that. Supabase already gives the function its own URL and database key.
 4. **Schedule.** Re-run `supabase/schema.sql` in the SQL Editor. Section 11 makes the settings table and section 12 schedules the nightly call.
 5. **Test.** On the function's page, open **Test**, choose the **service role / secret** key, and send the body `{"dry_run": true, "force": true}` to see the emails it would send, or `{"force": true, "only_email": "you@example.com"}` to get a real one.
 

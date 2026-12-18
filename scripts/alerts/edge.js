@@ -1,7 +1,7 @@
 // Supabase Edge Function entry for the nightly dive-window emails.
 // Built into supabase/functions/dive-alerts/index.ts by `npm run build:alerts` (one file, so it can be pasted into the dashboard).
 //
-// Secrets stay in Supabase: Edge Functions -> Secrets holds RESEND_API_KEY (and optionally MAIL_FROM, SITE_URL).
+// Secrets stay in Supabase: Edge Functions -> Secrets holds RESEND_API_KEY (optional overrides: MAIL_FROM, SITE_URL).
 // Supabase itself provides SUPABASE_URL and the project's secret key to the function; nothing secret is in the repo.
 //
 // Who can call it:
@@ -25,7 +25,7 @@ async function sendWithResend({ to, subject, text, html }) {
   const res = await fetch(env("RESEND_API_URL") || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <onboarding@resend.dev>", to: [to], subject, text, html })
+    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <alerts@patrickmkiel.com>", to: [to], subject, text, html })
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }

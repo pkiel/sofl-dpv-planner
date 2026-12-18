@@ -538,7 +538,7 @@ async function sendWithResend({ to, subject, text, html }) {
   const res = await fetch(env("RESEND_API_URL") || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <onboarding@resend.dev>", to: [to], subject, text, html })
+    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <alerts@patrickmkiel.com>", to: [to], subject, text, html })
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }
