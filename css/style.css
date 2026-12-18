@@ -403,6 +403,9 @@ li.ret .leg-n { background: var(--muted); }
 .check.sub { margin-left: 1.5rem; font-size: .8rem; }
 .inline-select { padding: .15rem .3rem; font: inherit; }
 .chips.tight { margin: 0; }
+#alerts-plans { margin-top: .4rem; }
+.chip.plan { background: var(--ink); border-color: var(--ink); color: #fff; cursor: default; }
+.chip.plan button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: .9rem; line-height: 1; padding: 0 0 0 .2rem; }
 .check input[type=checkbox] { width: auto; flex: none; margin: 0; }
 .check .inline-select { width: auto; display: inline-block; margin-left: .25rem; }
 .msg.note { color: var(--muted); }

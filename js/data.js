@@ -4,8 +4,13 @@
 //  - NWS active alerts
 const TZ = "America/New_York";
 
-async function getJSON(url) {
+async function getJSON(url, tries = 3) {
   const res = await fetch(url);
+  // Free APIs rate-limit busy shared servers now and then; wait a moment and retry.
+  if ((res.status === 429 || res.status >= 500) && tries > 1) {
+    await new Promise(r => setTimeout(r, 1500 * (4 - tries)));
+    return getJSON(url, tries - 1);
+  }
   if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
   return res.json();
 }
@@ -77,13 +82,26 @@ export async function fetchWeather(lat, lon, dateStr) {
   };
 }
 
+// Open-Meteo marine data for a spot. Near the beach the nearest model cell can be one with no wave data
+// (Lauderdale-by-the-Sea, for one), so step offshore (east, since our coast faces east) until waves show up.
+export async function fetchMarineJSON(lat, lon, params) {
+  let first = null;
+  for (const east of [0, 0.05, 0.1, 0.2]) {
+    const j = await getJSON("https://marine-api.open-meteo.com/v1/marine?" + new URLSearchParams({
+      latitude: lat, longitude: lon + east, timezone: TZ, cell_selection: "sea", ...params
+    }));
+    first ??= j;
+    if ((j.hourly?.wave_height || []).some(v => v != null)) return j;
+  }
+  return first;
+}
+
 export async function fetchMarine(lat, lon, dateStr) {
-  const url = "https://marine-api.open-meteo.com/v1/marine?" + new URLSearchParams({
-    latitude: lat, longitude: lon, timezone: TZ, start_date: dateStr, end_date: dateStr,
+  const j = await fetchMarineJSON(lat, lon, {
+    start_date: dateStr, end_date: dateStr,
     hourly: "wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction",
-    length_unit: "imperial", wind_speed_unit: "kn", temperature_unit: "fahrenheit", cell_selection: "sea"
+    length_unit: "imperial", wind_speed_unit: "kn", temperature_unit: "fahrenheit"
   });
-  const j = await getJSON(url);
   const h = j.hourly, u = j.hourly_units;
   return {
     hours: h.time.map((t, i) => ({

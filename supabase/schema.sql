@@ -275,6 +275,7 @@ create table if not exists public.forecast_alerts (
   enabled        boolean not null default true,
   email          text not null check (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   sites          text[] not null default '{}',              -- site ids from js/sites.js
+  plan_ids       uuid[] not null default '{}',              -- saved dive plans to watch (own or shared with them)
   min_level      text not null default 'Good' check (min_level in ('Good', 'Fair')),
   earliest_hour  int  not null default 7  check (earliest_hour between 0 and 23),
   latest_hour    int  not null default 16 check (latest_hour between 0 and 23),
@@ -288,6 +289,7 @@ create table if not exists public.forecast_alerts (
   last_run_on    date,                                      -- written by the job: Florida date it last checked this row
   updated_at     timestamptz not null default now()
 );
+alter table public.forecast_alerts add column if not exists plan_ids uuid[] not null default '{}';
 alter table public.forecast_alerts enable row level security;
 grant select, insert, update, delete on public.forecast_alerts to authenticated;
 grant all on public.forecast_alerts to service_role;
