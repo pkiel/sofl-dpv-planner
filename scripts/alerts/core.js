@@ -1,6 +1,6 @@
 // Dive-window alert emails: the part shared by the Supabase Edge Function (supabase/functions/dive-alerts)
 // and local test runs. No secrets live here; the caller passes in the database key and the mail sender.
-import { SITES } from "../../js/sites.js";
+import { SITES, customSite } from "../../js/sites.js";
 import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, localDate, weekday, LEVELS } from "../../js/forecast.js";
 
 const UA = { "User-Agent": "dive-forecast-alerts" }; // NWS asks scripts to identify themselves
@@ -11,7 +11,7 @@ const COLOR = { Good: "#16a34a", Fair: "#d97706", Poor: "#dc2626", Unknown: "#64
 const shortName = s => s.name.replace(/ \(.*\)$/, "");
 const hhmm = h => `${String(Math.floor(h)).padStart(2, "0")}:00`;
 let SITE_URL = "https://dive.patrickmkiel.com";
-const dayLink = (site, d) => `${SITE_URL}/?site=${encodeURIComponent(site.id)}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
+const dayLink = (site, d) => `${SITE_URL}/?${site.planId ? `plan=${encodeURIComponent(site.planId)}` : `site=${encodeURIComponent(site.id)}`}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
 const badge = lvl => `<span style="display:inline-block;padding:1px 8px;border-radius:999px;background:${COLOR[lvl]};color:#fff;font-size:12px;font-weight:700">${esc(lvl)}</span>`;
 
 function windowRow(site, d) {
@@ -86,13 +86,36 @@ export async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false
   log(`${rows.length} diver(s) to check for ${today}${dry ? " (dry run)" : ""}`);
   if (!rows.length) return { lines, sent: 0, failed: 0 };
 
-  // One forecast download per site, shared by everyone watching it.
+  // Saved dive plans being watched. A diver only gets alerts for their own plans and plans shared with them.
+  const planIds = [...new Set(rows.flatMap(r => r.plan_ids || []))];
+  const plans = new Map();
+  let shares = [];
+  if (planIds.length) {
+    const list = `(${planIds.join(",")})`; // uuids, checked by the column type
+    for (const pl of await db(`dive_plans?id=in.${list}&select=id,user_id,name,site`)) plans.set(pl.id, pl);
+    shares = await db(`plan_shares?plan_id=in.${list}&select=plan_id,shared_with`);
+  }
+  const canSee = (row, pl) => pl.user_id === row.user_id || shares.some(x => x.plan_id === pl.id && x.shared_with === row.user_id);
+  // A plan is forecast at its own entry point, with the tide station and inlet rule of the beach it started from.
+  const planTarget = pl => {
+    const lat = +pl.site.lat, lon = +pl.site.lon;
+    const base = SITES.find(x => x.id === pl.site.id) || customSite(lat, lon);
+    return { ...base, id: `plan:${pl.id}`, planId: pl.id, name: `${pl.name} (dive plan)`, lat, lon };
+  };
+  const targetsFor = row => [
+    ...(row.sites || []).map(id => SITES.find(x => x.id === id)).filter(Boolean),
+    ...(row.plan_ids || []).map(id => plans.get(id))
+      .filter(pl => pl && Number.isFinite(+pl.site?.lat) && Number.isFinite(+pl.site?.lon) && canSee(row, pl)).map(planTarget)
+  ];
+
+  // One forecast download per spot, shared by everyone watching it.
+  const wkey = t => `${t.lat.toFixed(3)},${t.lon.toFixed(3)},${t.tideStation || ""}`;
   const weeks = new Map();
-  const siteIds = [...new Set(rows.flatMap(r => r.sites))].filter(id => SITES.some(s => s.id === id));
-  await Promise.all(siteIds.map(async id => {
-    const site = SITES.find(s => s.id === id);
-    try { weeks.set(id, await loadWeek(site, { headers: UA })); }
-    catch (err) { log(`Forecast failed for ${site.name}: ${err.message}`); }
+  const spots = new Map();
+  for (const row of rows) for (const t of targetsFor(row)) if (!spots.has(wkey(t))) spots.set(wkey(t), t);
+  await Promise.all([...spots].map(async ([k, t]) => {
+    try { weeks.set(k, await loadWeek(t, { headers: UA })); }
+    catch (err) { log(`Forecast failed for ${t.name}: ${err.message}`); }
   }));
 
   let sent = 0, failed = 0;
@@ -100,9 +123,9 @@ export async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false
     try {
       const prefs = { minLevel: row.min_level, earliest: row.earliest_hour, latest: row.latest_hour, minHours: row.min_hours, days: row.dive_days };
       const notified = { ...(row.notified || {}) };
-      const perSite = row.sites.map(id => SITES.find(s => s.id === id)).filter(s => s && weeks.has(s.id))
-        .map(site => ({ site, days: diveWindows(weeks.get(site.id), site, prefs) }));
-      if (!perSite.length) { log(`${row.email}: no forecast for their sites, skipped`); continue; }
+      const perSite = targetsFor(row).filter(t => weeks.has(wkey(t)))
+        .map(site => ({ site, days: diveWindows(weeks.get(wkey(site)), site, prefs) }));
+      if (!perSite.length) { log(`${row.email}: no forecast for their sites or plans, skipped`); continue; }
 
       const good = perSite.map(({ site, days }) => ({ site, days: days.filter(d => d.ok && d.allowedDay) })).filter(x => x.days.length);
       // New = not emailed before for that site and day, or it got better (Fair -> Good).

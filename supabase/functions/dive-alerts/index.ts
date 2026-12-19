@@ -104,8 +104,35 @@ var SITES = [
     notes: "Reef starts close to shore with deeper ledges further out, which suits a scooter well."
   }
 ];
+function customSite(lat, lon) {
+  const north = lat > 26.35;
+  return {
+    id: "custom",
+    name: `Custom spot (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
+    area: "Custom",
+    lat,
+    lon,
+    tideStation: north ? "8722670" : "8722956",
+    tideName: north ? "Lake Worth Pier" : "Port Everglades",
+    buoy: north ? "lkwf1" : "fwyf1",
+    county: north ? "Palm Beach" : "Broward",
+    features: [],
+    typicalDepthFt: 20,
+    notes: "Custom location picked on the map."
+  };
+}
 
 // js/data.js
+var TZ = "America/New_York";
+async function getJSON(url, tries = 3) {
+  const res = await fetch(url);
+  if ((res.status === 429 || res.status >= 500) && tries > 1) {
+    await new Promise((r) => setTimeout(r, 1500 * (4 - tries)));
+    return getJSON(url, tries - 1);
+  }
+  if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
+  return res.json();
+}
 function toKnots(v, unit) {
   if (v == null) return null;
   const u = (unit || "").toLowerCase();
@@ -122,6 +149,21 @@ function toFeet(v, unit) {
 function toF(v, unit) {
   if (v == null) return null;
   return (unit || "").includes("C") ? v * 9 / 5 + 32 : v;
+}
+async function fetchMarineJSON(lat, lon, params) {
+  let first = null;
+  for (const east of [0, 0.05, 0.1, 0.2]) {
+    const j = await getJSON("https://marine-api.open-meteo.com/v1/marine?" + new URLSearchParams({
+      latitude: lat,
+      longitude: lon + east,
+      timezone: TZ,
+      cell_selection: "sea",
+      ...params
+    }));
+    first ??= j;
+    if ((j.hourly?.wave_height || []).some((v) => v != null)) return j;
+  }
+  return first;
 }
 function rateConditions({ windKn, gustKn, windDir, waveFt, currentKn, alerts = [] }) {
   if (windKn == null && waveFt == null && currentKn == null && !alerts?.length) {
@@ -157,7 +199,7 @@ function rateConditions({ windKn, gustKn, windDir, waveFt, currentKn, alerts = [
 }
 
 // js/forecast.js
-var TZ = "America/New_York";
+var TZ2 = "America/New_York";
 var LEVELS = ["Good", "Fair", "Poor"];
 var DEFAULT_PREFS = {
   minLevel: "Good",
@@ -171,14 +213,18 @@ var DEFAULT_PREFS = {
   days: [0, 1, 2, 3, 4, 5, 6]
   // days of the week you can dive, 0 = Sunday
 };
-async function getJSON(url, headers) {
+async function getJSON2(url, headers, tries = 3) {
   const res = await fetch(url, headers ? { headers } : void 0);
+  if ((res.status === 429 || res.status >= 500) && tries > 1) {
+    await new Promise((r) => setTimeout(r, 1500 * (4 - tries)));
+    return getJSON2(url, headers, tries - 1);
+  }
   if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
   return res.json();
 }
 var z = (n) => String(n).padStart(2, "0");
 function localDate(d = /* @__PURE__ */ new Date()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ2, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
 }
 function weekday(dateStr) {
@@ -198,21 +244,20 @@ var hourOf = (s) => {
   return h + m / 60;
 };
 async function fetchWeek(lat, lon, days = 7) {
-  const common = { latitude: lat, longitude: lon, timezone: TZ, forecast_days: days };
+  const common = { latitude: lat, longitude: lon, timezone: TZ2, forecast_days: days };
   const [w, m] = await Promise.all([
-    getJSON("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+    getJSON2("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
       ...common,
       hourly: "wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability",
       daily: "sunrise,sunset",
       wind_speed_unit: "kn"
     })),
-    getJSON("https://marine-api.open-meteo.com/v1/marine?" + new URLSearchParams({
-      ...common,
+    fetchMarineJSON(lat, lon, {
+      forecast_days: days,
       hourly: "wave_height,wave_period,sea_surface_temperature,ocean_current_velocity",
       length_unit: "imperial",
-      temperature_unit: "fahrenheit",
-      cell_selection: "sea"
-    }))
+      temperature_unit: "fahrenheit"
+    })
   ]);
   const mh = m.hourly, mu = m.hourly_units, wh = w.hourly, wu = w.hourly_units;
   const marineAt = new Map(mh.time.map((t, i) => [t, i]));
@@ -246,12 +291,12 @@ async function fetchWeekTides(station, startDate, days = 7) {
     interval: "hilo",
     format: "json"
   });
-  const j = await getJSON(url);
+  const j = await getJSON2(url);
   if (j.error) throw new Error(j.error.message || "NOAA tide error");
   return (j.predictions || []).map((p) => ({ time: p.t.replace(" ", "T"), height: parseFloat(p.v), type: p.type === "H" ? "High" : "Low" }));
 }
 async function fetchTimedAlerts(lat, lon, headers) {
-  const j = await getJSON(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`, headers);
+  const j = await getJSON2(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`, headers);
   return (j.features || []).map((f) => ({
     event: f.properties.event,
     headline: f.properties.headline,
@@ -278,7 +323,7 @@ function floridaMs(local) {
   const guess = Date.parse(local + ":00Z");
   for (const offH of [5, 4]) {
     const ms = guess + offH * 36e5;
-    const back = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms)).replace(" ", "T");
+    const back = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ2, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms)).replace(" ", "T");
     if (back === local.slice(0, 16)) return ms;
   }
   return guess + 5 * 36e5;
@@ -332,7 +377,10 @@ function diveWindows(week, site = {}, prefs = {}) {
     }
     if (!best && rated.length) best = [rated.slice().sort((a, b) => a.r.score - b.r.score)[0]];
     const worst = best ? best.reduce((a, b) => b.r.score > a.r.score ? b : a) : null;
-    const max = (k) => best ? Math.max(...best.map((h) => h[k] ?? 0)) : null;
+    const max = (k) => {
+      const v = (best || []).map((h) => h[k]).filter((x) => x != null);
+      return v.length ? Math.max(...v) : null;
+    };
     out.push({
       date,
       level: rated.length ? LEVELS[level] : "Unknown",
@@ -376,7 +424,7 @@ var COLOR = { Good: "#16a34a", Fair: "#d97706", Poor: "#dc2626", Unknown: "#6474
 var shortName = (s) => s.name.replace(/ \(.*\)$/, "");
 var hhmm = (h) => `${String(Math.floor(h)).padStart(2, "0")}:00`;
 var SITE_URL = "https://dive.patrickmkiel.com";
-var dayLink = (site, d) => `${SITE_URL}/?site=${encodeURIComponent(site.id)}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
+var dayLink = (site, d) => `${SITE_URL}/?${site.planId ? `plan=${encodeURIComponent(site.planId)}` : `site=${encodeURIComponent(site.id)}`}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
 var badge = (lvl) => `<span style="display:inline-block;padding:1px 8px;border-radius:999px;background:${COLOR[lvl]};color:#fff;font-size:12px;font-weight:700">${esc(lvl)}</span>`;
 function windowRow(site, d) {
   return `<tr>
@@ -439,14 +487,33 @@ async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false, force
   if (!force) rows = rows.filter((r) => r.last_run_on !== today);
   log(`${rows.length} diver(s) to check for ${today}${dry ? " (dry run)" : ""}`);
   if (!rows.length) return { lines, sent: 0, failed: 0 };
+  const planIds = [...new Set(rows.flatMap((r) => r.plan_ids || []))];
+  const plans = /* @__PURE__ */ new Map();
+  let shares = [];
+  if (planIds.length) {
+    const list = `(${planIds.join(",")})`;
+    for (const pl of await db(`dive_plans?id=in.${list}&select=id,user_id,name,site`)) plans.set(pl.id, pl);
+    shares = await db(`plan_shares?plan_id=in.${list}&select=plan_id,shared_with`);
+  }
+  const canSee = (row, pl) => pl.user_id === row.user_id || shares.some((x) => x.plan_id === pl.id && x.shared_with === row.user_id);
+  const planTarget = (pl) => {
+    const lat = +pl.site.lat, lon = +pl.site.lon;
+    const base = SITES.find((x) => x.id === pl.site.id) || customSite(lat, lon);
+    return { ...base, id: `plan:${pl.id}`, planId: pl.id, name: `${pl.name} (dive plan)`, lat, lon };
+  };
+  const targetsFor = (row) => [
+    ...(row.sites || []).map((id) => SITES.find((x) => x.id === id)).filter(Boolean),
+    ...(row.plan_ids || []).map((id) => plans.get(id)).filter((pl) => pl && Number.isFinite(+pl.site?.lat) && Number.isFinite(+pl.site?.lon) && canSee(row, pl)).map(planTarget)
+  ];
+  const wkey = (t) => `${t.lat.toFixed(3)},${t.lon.toFixed(3)},${t.tideStation || ""}`;
   const weeks = /* @__PURE__ */ new Map();
-  const siteIds = [...new Set(rows.flatMap((r) => r.sites))].filter((id) => SITES.some((s) => s.id === id));
-  await Promise.all(siteIds.map(async (id) => {
-    const site = SITES.find((s) => s.id === id);
+  const spots = /* @__PURE__ */ new Map();
+  for (const row of rows) for (const t of targetsFor(row)) if (!spots.has(wkey(t))) spots.set(wkey(t), t);
+  await Promise.all([...spots].map(async ([k, t]) => {
     try {
-      weeks.set(id, await loadWeek(site, { headers: UA }));
+      weeks.set(k, await loadWeek(t, { headers: UA }));
     } catch (err) {
-      log(`Forecast failed for ${site.name}: ${err.message}`);
+      log(`Forecast failed for ${t.name}: ${err.message}`);
     }
   }));
   let sent = 0, failed = 0;
@@ -454,9 +521,9 @@ async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false, force
     try {
       const prefs = { minLevel: row.min_level, earliest: row.earliest_hour, latest: row.latest_hour, minHours: row.min_hours, days: row.dive_days };
       const notified = { ...row.notified || {} };
-      const perSite = row.sites.map((id) => SITES.find((s) => s.id === id)).filter((s) => s && weeks.has(s.id)).map((site) => ({ site, days: diveWindows(weeks.get(site.id), site, prefs) }));
+      const perSite = targetsFor(row).filter((t) => weeks.has(wkey(t))).map((site) => ({ site, days: diveWindows(weeks.get(wkey(site)), site, prefs) }));
       if (!perSite.length) {
-        log(`${row.email}: no forecast for their sites, skipped`);
+        log(`${row.email}: no forecast for their sites or plans, skipped`);
         continue;
       }
       const good = perSite.map(({ site, days }) => ({ site, days: days.filter((d) => d.ok && d.allowedDay) })).filter((x) => x.days.length);
@@ -538,7 +605,7 @@ async function sendWithResend({ to, subject, text, html }) {
   const res = await fetch(env("RESEND_API_URL") || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <onboarding@resend.dev>", to: [to], subject, text, html })
+    body: JSON.stringify({ from: env("MAIL_FROM") || "Dive Planner <alerts@patrickmkiel.com>", to: [to], subject, text, html })
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }

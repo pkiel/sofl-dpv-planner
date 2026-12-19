@@ -1,7 +1,7 @@
 // 7-day dive windows: when the weather lets you do the dive.
 // Shared by the planner (browser) and the nightly email job (scripts/alerts/send-alerts.mjs, Node 20+).
 // Uses the same free, keyless feeds and the same Good / Fair / Poor rules as the Conditions tab.
-import { rateConditions, toKnots, toFeet, toF } from "./data.js";
+import { rateConditions, toKnots, toFeet, toF, fetchMarineJSON } from "./data.js";
 
 const TZ = "America/New_York";
 export const LEVELS = ["Good", "Fair", "Poor"];
@@ -13,8 +13,12 @@ export const DEFAULT_PREFS = {
   days: [0, 1, 2, 3, 4, 5, 6] // days of the week you can dive, 0 = Sunday
 };
 
-async function getJSON(url, headers) {
+async function getJSON(url, headers, tries = 3) {
   const res = await fetch(url, headers ? { headers } : undefined);
+  if ((res.status === 429 || res.status >= 500) && tries > 1) {
+    await new Promise(r => setTimeout(r, 1500 * (4 - tries)));
+    return getJSON(url, headers, tries - 1);
+  }
   if (!res.ok) throw new Error(`${new URL(url).host} returned ${res.status}`);
   return res.json();
 }
@@ -54,11 +58,11 @@ export async function fetchWeek(lat, lon, days = 7) {
       hourly: "wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability",
       daily: "sunrise,sunset", wind_speed_unit: "kn"
     })),
-    getJSON("https://marine-api.open-meteo.com/v1/marine?" + new URLSearchParams({
-      ...common,
+    fetchMarineJSON(lat, lon, {
+      forecast_days: days,
       hourly: "wave_height,wave_period,sea_surface_temperature,ocean_current_velocity",
-      length_unit: "imperial", temperature_unit: "fahrenheit", cell_selection: "sea"
-    }))
+      length_unit: "imperial", temperature_unit: "fahrenheit"
+    })
   ]);
   const mh = m.hourly, mu = m.hourly_units, wh = w.hourly, wu = w.hourly_units;
   const marineAt = new Map(mh.time.map((t, i) => [t, i]));
@@ -183,7 +187,7 @@ export function diveWindows(week, site = {}, prefs = {}) {
     // No window long enough: show the least bad hour so the day still explains itself.
     if (!best && rated.length) best = [rated.slice().sort((a, b) => a.r.score - b.r.score)[0]];
     const worst = best ? best.reduce((a, b) => (b.r.score > a.r.score ? b : a)) : null;
-    const max = k => best ? Math.max(...best.map(h => h[k] ?? 0)) : null;
+    const max = k => { const v = (best || []).map(h => h[k]).filter(x => x != null); return v.length ? Math.max(...v) : null; };
     out.push({
       date,
       level: rated.length ? LEVELS[level] : "Unknown",

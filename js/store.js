@@ -226,7 +226,7 @@ export async function deleteSpot(id) {
 
 // ---- Dive-window email alerts (one row per diver; the nightly job sends the emails) ----
 const LS_ALERTS = "dpv_alerts_v1";
-export const ALERT_FIELDS = ["enabled", "email", "sites", "min_level", "earliest_hour", "latest_hour", "min_hours", "dive_days", "daily", "only_new", "weekly", "weekly_day"];
+export const ALERT_FIELDS = ["enabled", "email", "sites", "plan_ids", "min_level", "earliest_hour", "latest_hour", "min_hours", "dive_days", "daily", "only_new", "weekly", "weekly_day"];
 
 export async function loadAlerts() {
   if (demoMode) return JSON.parse(localStorage.getItem(LS_ALERTS) || "null");

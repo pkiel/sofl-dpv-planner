@@ -1015,7 +1015,20 @@ function openDeepLink() {
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= $("#dive-date").min && date <= $("#dive-date").max) $("#dive-date").value = date;
   if (time && /^\d{2}:\d{2}$/.test(time)) $("#dive-time").value = time;
   if (urlParams.has("alerts")) setTimeout(openAlerts, 300);
-  if (urlParams.has("site") || urlParams.has("alerts")) history.replaceState(null, "", location.pathname);
+  if (urlParams.has("site") || urlParams.has("plan") || urlParams.has("alerts")) history.replaceState(null, "", location.pathname);
+  const planId = urlParams.get("plan");
+  if (planId) {
+    store.listPlans().then(plans => {
+      const p = plans.find(x => x.id === planId);
+      if (!p) return flash("That dive plan isn't in your saved plans any more.");
+      openPlan(p);
+      if (date && date >= $("#dive-date").min && date <= $("#dive-date").max) $("#dive-date").value = date;
+      if (time && /^\d{2}:\d{2}$/.test(time)) $("#dive-time").value = time;
+      loadConditions(); renderWeek();
+      switchTab("conditions");
+    }).catch(() => {});
+    return false;
+  }
   if (!site) return false;
   $("#site-select").value = site.id;
   selectSite(site);
@@ -1083,6 +1096,14 @@ async function wireAlerts() {
   f.earliest_hour.innerHTML = f.latest_hour.innerHTML = hours;
   f.weekly_day.innerHTML = WEEKDAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
   f.daily.onchange = () => { f.only_new.disabled = !f.daily.checked; };
+  const pick = $("#alerts-plan-search");
+  pick.oninput = pick.onchange = () => {
+    const hit = (state.alertPlanChoices || []).find(c => c.label === pick.value);
+    if (!hit) return;
+    if (!state.alertPlanIds.includes(hit.id)) state.alertPlanIds.push(hit.id);
+    pick.value = "";
+    renderAlertPlans();
+  };
   $("#btn-alerts").onclick = openAlerts;
   f.onsubmit = saveAlertsForm;
   try { state.alerts = await store.loadAlerts(); if (state.alerts) renderWeek(); } catch { /* table not set up yet; saving explains */ }
@@ -1092,9 +1113,24 @@ async function openAlerts() {
   const me = await store.currentUser();
   const a = state.alerts || {
     enabled: true, email: me?.demo ? "" : me?.email || "", sites: [state.site?.id].filter(id => SITES.some(s => s.id === id)),
+    plan_ids: state.openPlan?.id ? [state.openPlan.id] : [],
     min_level: "Good", min_hours: 2, earliest_hour: 7, latest_hour: 16, dive_days: [0, 1, 2, 3, 4, 5, 6],
     daily: true, only_new: true, weekly: false, weekly_day: 4
   };
+  state.alertPlanIds = [...(a.plan_ids || [])];
+  state.alertPlanChoices = [];
+  renderAlertPlans();
+  store.listPlans().then(plans => {
+    // Label each plan by name; add the entry and date only when two plans share a name.
+    const count = {};
+    plans.forEach(p => { count[p.name] = (count[p.name] || 0) + 1; });
+    state.alertPlanChoices = plans.map(p => ({
+      id: p.id, name: p.name,
+      label: count[p.name] > 1 ? `${p.name} (${p.site?.name || "custom entry"}, ${p.dive_date})` : p.name
+    }));
+    $("#alerts-plan-list").innerHTML = state.alertPlanChoices.map(c => `<option value="${esc(c.label)}"></option>`).join("");
+    renderAlertPlans();
+  }).catch(() => {});
   f.enabled.checked = a.enabled; f.email.value = a.email || "";
   $$("#alerts-form [name=site]").forEach(c => c.checked = a.sites.includes(c.value));
   $$("#alerts-form [name=day]").forEach(c => c.checked = a.dive_days.includes(+c.value));
@@ -1105,19 +1141,34 @@ async function openAlerts() {
   msg.className = "msg note";
   $("#alerts-dialog").showModal();
 }
+function renderAlertPlans() {
+  const ids = state.alertPlanIds || [];
+  const byId = Object.fromEntries((state.alertPlanChoices || []).map(c => [c.id, c]));
+  $("#alerts-plans").innerHTML = ids.map(id => {
+    const c = byId[id];
+    // A plan that was deleted (or not loaded yet) still shows, so it can be removed.
+    const label = c ? c.label : (state.alertPlanChoices?.length ? "Deleted plan" : "Loading…");
+    return `<span class="chip plan">${esc(label)}<button type="button" data-unplan="${esc(id)}" aria-label="Stop watching ${esc(label)}">×</button></span>`;
+  }).join("");
+  $$("#alerts-plans [data-unplan]").forEach(b => b.onclick = () => {
+    state.alertPlanIds = state.alertPlanIds.filter(x => x !== b.dataset.unplan);
+    renderAlertPlans();
+  });
+}
 async function saveAlertsForm(e) {
   e.preventDefault();
   const f = e.target, msg = $("#alerts-msg");
   const a = {
     enabled: f.enabled.checked, email: f.email.value.trim(),
     sites: $$("#alerts-form [name=site]:checked").map(c => c.value),
+    plan_ids: [...(state.alertPlanIds || [])],
     dive_days: $$("#alerts-form [name=day]:checked").map(c => +c.value),
     min_level: f.min_level.value, min_hours: +f.min_hours.value,
     earliest_hour: +f.earliest_hour.value, latest_hour: +f.latest_hour.value,
     daily: f.daily.checked, only_new: f.only_new.checked, weekly: f.weekly.checked, weekly_day: +f.weekly_day.value
   };
   const fail = t => { msg.textContent = t; msg.className = "msg err"; };
-  if (a.enabled && !a.sites.length) return fail("Pick at least one site.");
+  if (a.enabled && !a.sites.length && !a.plan_ids.length) return fail("Pick at least one site or dive plan.");
   if (!a.dive_days.length) return fail("Pick at least one day you can dive.");
   if (a.latest_hour < a.earliest_hour) return fail("Latest entry is before the earliest.");
   if (a.enabled && !a.daily && !a.weekly) return fail("Pick nightly emails, a weekly outlook, or both.");
