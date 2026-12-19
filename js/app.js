@@ -618,6 +618,7 @@ function setStartMode(mode) {
   show($("#getting-there"), mode === "beach");
   $("#route-site").textContent = mode === "boat" ? "by boat" : `from ${state.site.name}`;
   redrawRoute();
+  renderPlan(); // boat drops plan min gas for a direct ascent, beach entries for a tow home
   fitRoute();
 }
 
@@ -1309,13 +1310,15 @@ function routeFarthest() {
 }
 
 // The dive the Gear tab sizes for: the drawn route if there is one, else Distance out at scooter speed.
+// A boat drop is a drift dive: you can surface anywhere, so it gets plain min gas (direct ascent).
 function diveShape() {
-  const p = getPlanInputs();
+  const drift = route.start === "boat";
+  const p = { ...getPlanInputs(), drift };
   const r = route.legsInfo, far = routeFarthest();
   if (r && far && route.points.length > 1) {
     const opts = routeOptions();
     const depths = route.points.map(q => route.details[pkey(q)]?.depth).filter(d => d != null);
-    return { source: "route", outFt: far.ft, outMin: far.min, depthFt: depths.length ? Math.max(...depths) : p.depthFt,
+    return { source: "route", drift, outFt: far.ft, outMin: far.min, depthFt: depths.length ? Math.max(...depths) : p.depthFt,
       depthKnown: depths.length > 0, speedFtMin: opts.speedFtMin,
       totalMin: isFinite(r.totalCurrentMin) && opts.currentKn ? r.totalCurrentMin : opts.currentKn ? Infinity : r.totalStillMin };
   }
@@ -1335,8 +1338,13 @@ function renderPlan() {
   const gasOf = o2 => (+o2 === 21 ? "Air" : `EAN${o2}`);
   const gauge = c => esc(gaugeReading(p, c));
   const hm = isFinite(res.homeMin) ? fmt(res.homeMin) + " min" : "not possible";
+  const drift = !!shape.drift && res.kind !== "fixed";
 
-  const scen = ccr
+  const scen = drift
+    ? ccr
+      ? `Boat drift dive: bail out at ${D} ft, ${fmt(p.problemMin)} min to sort it out, then ascend straight to the surface. One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
+      : `Min gas for a boat drift dive: ${fmt(p.problemMin)} min solving the problem at ${D} ft, then a direct ascent to the surface (${fmt(res.ascentMin, 1)} min). Two divers on your gas at ${fmt(p.stressSacCuftMin, 2)} cu ft/min each. No tow to shore, so distance doesn't change it.`
+    : ccr
     ? `Bail out at ${D} ft at the farthest point, ${fmt(p.problemMin)} min to sort it out, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), ride to shore at ${fmt(p.towSpeedFtMin)} ft/min (${hm} with the current). One diver at ${fmt(p.stressSacCuftMin, 2)} cu ft/min.`
     : res.kind === "gue"
       ? `Min gas, sized for the farthest point from shore: ${fmt(p.problemMin)} min solving the problem at ${D} ft, climb to ${fmt(res.scootDepthFt)} ft (${fmt(res.scootDepthFt / 33 + 1, 1)} ATA), then your buddy's scooter tows you to shore there at ${fmt(p.towSpeedFtMin)} ft/min (${hm} with the current). Two divers on your gas at ${fmt(p.stressSacCuftMin, 2)} cu ft/min each.`
@@ -1345,7 +1353,11 @@ function renderPlan() {
   $("#reserve-hint").textContent = scen;
   $("#stage-hint").textContent = pool.n ? `${fmt(pool.n)}x ${pool.stageName} add ${fmt(pool.stage)} cu ft to your ${fmt(pool.back)} cu ft ${ccr ? "bailout" : "back gas"}. Gas is pooled; gauge readings assume you breathe the stage${pool.n > 1 ? "s" : ""} first.` : "";
 
-  const src = shape.source === "route"
+  const src = drift
+    ? shape.source === "route"
+      ? `Your route from the boat drop: max ${D} ft${shape.depthKnown ? "" : " (Max depth field)"}, ${fmt(shape.totalMin)} min of scooting at ${fmt(shape.speedFtMin)} ft/min. Drift dive, so you can ascend anywhere.`
+      : `No route drawn: ${fmt(p.plannedOutYd)} yd of scooting from the boat drop at ${D} ft, at ${fmt(p.dpvSpeedFtMin)} ft/min (${fmt(shape.totalMin)} min). Draw a route to use it instead.`
+    : shape.source === "route"
     ? `Your route: farthest point ${fmt(shape.outFt / 3)} yd out, max ${D} ft${shape.depthKnown ? "" : " (Max depth field)"}, ${fmt(shape.totalMin)} min of scooting at ${fmt(shape.speedFtMin)} ft/min.`
     : `No route drawn: ${fmt(p.plannedOutYd)} yd out and back at ${D} ft, at ${fmt(p.dpvSpeedFtMin)} ft/min (${fmt(shape.totalMin)} min of scooting). Draw a route to use it instead.`;
   const card = (label, big, sub, ok) => `<div class="${ok === false ? "short" : ""}"><div class="muted small">${label}</div><div class="big">${big}</div><div class="small muted">${sub}</div></div>`;
@@ -1361,14 +1373,18 @@ function renderPlan() {
         ? card("Bailout needed", `${fmt(gas.needCuft)} cu ft`, `you carry ${carried}, ${esc(gasOf(p.o2Pct))}`, gas.ok)
         : card("Gas needed", `${fmt(gas.needCuft)} cu ft`, `you carry ${carried}`, gas.ok)}
       ${card("Battery needed", `${fmt(battery.needMin)} min`, `of ${fmt(battery.usableMin)} min usable (${fmt(battery.burnMin)} min burn, ${fmt(p.batteryReservePct)}% reserve)`, battery.ok)}
-      ${ccr ? "" : card("At the farthest point", gas.atFarCuft > 0 ? `${fmt(gas.atFarCuft)} cu ft` : "Out of gas", `${gas.atFarCuft > 0 ? gauge(gas.atFarCuft) + "; " : ""}min gas there is ${fmt(gas.minGasFar)} cu ft (${gauge(gas.minGasFar)})`, gas.atFarCuft >= gas.minGasFar)}
-      ${ccr ? "" : card("Back at the exit", gas.endCuft > 0 ? `${fmt(gas.endCuft)} cu ft` : "Out of gas", gas.endCuft > 0 ? gauge(gas.endCuft) : "before you get back", gas.endCuft >= gas.endReserve)}
+      ${ccr || drift ? "" : card("At the farthest point", gas.atFarCuft > 0 ? `${fmt(gas.atFarCuft)} cu ft` : "Out of gas", `${gas.atFarCuft > 0 ? gauge(gas.atFarCuft) + "; " : ""}min gas there is ${fmt(gas.minGasFar)} cu ft (${gauge(gas.minGasFar)})`, gas.atFarCuft >= gas.minGasFar)}
+      ${ccr ? "" : drift
+        ? card("At the end of the dive", gas.endCuft > 0 ? `${fmt(gas.endCuft)} cu ft` : "Out of gas", gas.endCuft > 0 ? `${gauge(gas.endCuft)}; min gas is ${fmt(gas.endReserve)} cu ft (${gauge(gas.endReserve)})` : "before the planned end", gas.endCuft >= gas.endReserve)
+        : card("Back at the exit", gas.endCuft > 0 ? `${fmt(gas.endCuft)} cu ft` : "Out of gas", gas.endCuft > 0 ? gauge(gas.endCuft) : "before you get back", gas.endCuft >= gas.endReserve)}
     </div>
     <table>
-      ${ccr ? "" : `<tr><td>Gas use at ${D} ft</td><td>${fmt(gas.usePerMin, 2)} cu ft/min, ${fmt(gas.toFarCuft)} cu ft to the farthest point, ${fmt(gas.diveCuft)} cu ft for the dive</td></tr>`}
-      <tr><td>${ccr ? "Bailout" : "Min gas"} for the farthest point</td><td>${fmt(res.cuft)} cu ft (${gauge(res.cuft)})</td></tr>
+      ${ccr ? "" : `<tr><td>Gas use at ${D} ft</td><td>${fmt(gas.usePerMin, 2)} cu ft/min${drift ? "" : `, ${fmt(gas.toFarCuft)} cu ft to the farthest point`}, ${fmt(gas.diveCuft)} cu ft for the dive</td></tr>`}
+      ${drift
+        ? `<tr><td>${ccr ? "Bailout" : "Min gas"} (direct ascent from ${D} ft)</td><td>${fmt(res.cuft)} cu ft (${gauge(res.cuft)}), the same anywhere on the dive</td></tr>`
+        : `<tr><td>${ccr ? "Bailout" : "Min gas"} for the farthest point</td><td>${fmt(res.cuft)} cu ft (${gauge(res.cuft)})</td></tr>
       ${ccr ? "" : `<tr><td>Reserve back at the exit</td><td>${fmt(gas.endReserve)} cu ft (${gauge(gas.endReserve)})</td></tr>`}
-      <tr><td>Kick home alone from the farthest point</td><td>${isFinite(kickMin) ? fmt(kickMin) + " min" : "not possible against the current"}</td></tr>
+      <tr><td>Kick home alone from the farthest point</td><td>${isFinite(kickMin) ? fmt(kickMin) + " min" : "not possible against the current"}</td></tr>`}
     </table>
     ${need.warnings.map(w => `<div class="warn ${w.level}">${esc(w.text)}</div>`).join("")}
     ${!need.warnings.length ? `<div class="ok-note">You carry enough ${ccr ? "bailout" : "gas"} and battery for this dive.</div>` : ""}`;

@@ -125,6 +125,8 @@ export function ascent(fromFt, toFt, maxFt) {
 // and your buddy's scooter tows you home there at towSpeedFtMin. Both divers breathe your gas at
 // the stressed SAC. The slow climb to the surface happens on the way in to shore, so it isn't added.
 // CCR (bailout): same profile on bailout, one diver at the stressed SAC.
+// Boat drift dives (p.drift): you can surface anywhere, so min gas is the plain version: problemMin at
+// max depth, then a direct ascent to the surface. Distance from the start doesn't matter (perFt = 0).
 // Returns the fixed part (cu ft) and the cu ft added per foot of distance, plus helpers.
 export function reserveModel(p, homeSpeedFtMin) {
   const D = p.depthFt, psiPerCuft = p.cylRatedPsi / p.cylCuft;
@@ -133,6 +135,10 @@ export function reserveModel(p, homeSpeedFtMin) {
   // ride home there at homeSpeedFtMin, then ascend from there.
   const divers = p.rig === "ccr" ? 1 : 2;
   const sac = divers * p.stressSacCuftMin;
+  if (p.drift) {
+    const up = ascent(D, 0, D);
+    return { kind: p.rig === "ccr" ? "bailout" : "gue", drift: true, fixed: sac * (ata(D) * p.problemMin + up.ataMin), perFt: 0, psiPerCuft, scootDepthFt: 0, ascentMin: up.min };
+  }
   const sd = Math.min(p.bailoutDepthFt, D);
   const up = ascent(D, sd, D);
   const fixed = sac * (ata(D) * p.problemMin + up.ataMin);
@@ -148,6 +154,7 @@ export function reserveAt(p, distanceFt) {
   const m = reserveModel(p, home);
   const cuft = m.fixed + m.perFt * distanceFt;
   const psi = Math.ceil(cuft * m.psiPerCuft / 50) * 50;
+  if (p.drift) return { ...m, cuft, psi, homeSpeedFtMin: 0, homeMin: 0 };
   return { ...m, cuft, psi, homeSpeedFtMin: home, homeMin: home > 0 ? distanceFt / home : Infinity };
 }
 
@@ -247,19 +254,25 @@ export function planDive(input) {
 // ---- What a planned dive needs, compared with what you carry ----
 // `shape` describes the dive: farthest point from shore (outFt), minutes to get there (outMin),
 // total scooting minutes (totalMin) and max depth (depthFt). Nothing here limits the plan; it
-// reports needs and shortfalls.
+// reports needs and shortfalls. shape.drift marks a boat drift dive: no ride back to shore, and the
+// reserve is plain min gas for a direct ascent from max depth.
 export function manualShape(input) {
   const p = { ...DEFAULT_PLAN, ...input };
   const c = p.currentKn * FT_PER_MIN_PER_KNOT;
   const g = groundSpeeds(p.dpvSpeedFtMin, c, p.currentMode);
   const outFt = p.plannedOutYd * 3;
+  if (p.drift) {
+    // Boat drift: Distance out is how far you scoot from the drop, one way. The current only helps or hurts the ride.
+    const ok = g.out > 0;
+    return { source: "manual", drift: true, outFt, depthFt: p.depthFt, outMin: ok ? outFt / g.out : Infinity, totalMin: ok ? outFt / g.out : Infinity };
+  }
   const ok = g.out > 0 && g.back > 0;
   return { source: "manual", outFt, depthFt: p.depthFt,
     outMin: ok ? outFt / g.out : Infinity, totalMin: ok ? outFt / g.out + outFt / g.back : Infinity };
 }
 
 export function requirements(input, shape) {
-  const p = { ...DEFAULT_PLAN, ...input, depthFt: Math.round(shape.depthFt) };
+  const p = { ...DEFAULT_PLAN, ...input, depthFt: Math.round(shape.depthFt), drift: !!shape.drift };
   const ccr = p.rig === "ccr";
   const ataD = ata(p.depthFt);
   const pool = gasPool(p);
