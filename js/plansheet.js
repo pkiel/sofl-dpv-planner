@@ -73,11 +73,13 @@ export function sheetHTML(plan, { url = "" } = {}) {
   const ccr = inputs.rig === "ccr";
   const pool = gasPool(inputs);
   // What the dive needs: farthest stop from the start, at the plan's max depth (no current on the sheet).
-  let shape = manualShape(inputs);
+  // A boat drop is a drift dive: plain min gas for a direct ascent, no tow home.
+  const drift = rt.start === "boat";
+  let shape = manualShape({ ...inputs, drift });
   if (r) {
     let t = 0, best = { ft: -1, min: 0 };
     points.forEach((q, i) => { if (i) t += distanceFt(points[i - 1], q) / speed; const ft = distanceFt(points[0], q); if (ft > best.ft) best = { ft, min: t }; });
-    shape = { source: "route", outFt: best.ft, outMin: best.min, totalMin: r.totalStillMin, depthFt: maxDepth };
+    shape = { source: "route", drift, outFt: best.ft, outMin: best.min, totalMin: r.totalStillMin, depthFt: maxDepth };
   }
   const need = requirements(inputs, shape), gas = need.gas, farRes = gas.reserve, farFt = shape.outFt;
   const mod = maxOperatingDepth(inputs.o2Pct / 100);
@@ -95,7 +97,7 @@ export function sheetHTML(plan, { url = "" } = {}) {
     ["Scoot time", r ? `${fmt(r.totalStillMin)} min` : `${fmt(plan.results?.scooterMin)} min`],
     ["Max depth", `${fmt(maxDepth)} ft`],
     [ccr ? "Bailout need / carry" : "Gas need / carry", `${fmt(gas.needCuft)} / ${fmt(gas.haveCuft)} cu ft`],
-    ccr ? ["Battery need", `${fmt(need.battery.needMin)} of ${fmt(need.battery.usableMin)} min`] : ["Min gas at farthest", esc(gaugeReading(inputs, farRes.cuft))]
+    ccr ? ["Battery need", `${fmt(need.battery.needMin)} of ${fmt(need.battery.usableMin)} min`] : [drift && farRes.kind !== "fixed" ? "Min gas" : "Min gas at farthest", esc(gaugeReading(inputs, farRes.cuft))]
   ];
 
   const gases = (diver.gases || []).filter(g => g.name || g.o2);
@@ -130,7 +132,9 @@ export function sheetHTML(plan, { url = "" } = {}) {
           ${row("Rig", ccr ? `Rebreather, setpoint ${fmt(inputs.setpoint, 1)}` : "Open circuit")}
           ${row(ccr ? "Bailout gas" : "Gas", `${gasName(inputs.o2Pct)}${inputs.o2Pct > 21 ? `, MOD ${fmt(mod)} ft` : ""}`)}
           ${row(ccr ? "Bailout cylinder" : "Cylinder", `${esc(cylinderLabel(inputs))}, start ${fmt(inputs.startPsi)} psi${pool.n ? ` + ${pool.n}x ${esc(pool.stageName)} at ${fmt(inputs.stageStartPsi)} psi (${fmt(pool.total)} cu ft total)` : ""}`)}
-          ${ccr
+          ${drift && farRes.kind !== "fixed"
+            ? row(ccr ? "Bailout needed" : "Reserve", `${fmt(farRes.cuft)} cu ft (${esc(gaugeReading(inputs, farRes.cuft))}), min gas for a direct ascent from ${fmt(maxDepth)} ft (boat drift dive)`)
+            : ccr
             ? row("Bailout needed", `${fmt(farRes.cuft)} cu ft (${esc(gaugeReading(inputs, farRes.cuft))}) from ${fmt(farFt / 3)} yd out at ${fmt(maxDepth)} ft, riding home at ${fmt(inputs.bailoutDepthFt)} ft`)
             : row("Reserve", farRes.kind === "gue"
               ? `${fmt(farRes.cuft)} cu ft (${esc(gaugeReading(inputs, farRes.cuft))}) at the farthest point (${fmt(farFt / 3)} yd, towed home at ${fmt(inputs.bailoutDepthFt)} ft, ${fmt(inputs.towSpeedFtMin)} ft/min), ${esc(gaugeReading(inputs, gas.endReserve))} at the exit`
