@@ -11,7 +11,9 @@ export const SERVICES = {
   reefHabitatLayer: 7, // Unified Reef Map Level 1 polygons
   artificialReefs: "https://gis.myfwc.com/mapping/rest/services/Open_Data/Artificial_Reef_Locations_in_Florida/MapServer/12",
   bathyShade: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic_hillshade/ImageServer",
-  bathyDepth: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer"
+  bathyDepth: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer",
+  // High-resolution NOS hydrographic surveys (BAG). Shows individual wrecks; transparent where unsurveyed.
+  bathyShadeHiRes: "https://gis.ngdc.noaa.gov/arcgis/rest/services/bag_hillshades_subsets/ImageServer"
 };
 
 const R = 6378137; // web mercator sphere radius
@@ -56,9 +58,29 @@ export function makeReefLayer() {
     { opacity: 0.55, maxZoom: 19, attribution: "Reef habitat: FWC/FWRI Unified Florida Reef Tract Map" });
 }
 
+// Shaded-relief seafloor: NCEI's coastal DEM mosaic everywhere, with the sharper NOS survey
+// hillshades drawn on top where they exist (those show wrecks and ledges in detail).
 export function makeBathyLayer() {
-  return arcgis(SERVICES.bathyShade, {},
-    { opacity: 0.6, maxZoom: 19, attribution: "Bathymetry: NOAA NCEI" });
+  const attribution = "Bathymetry: NOAA NCEI DEM mosaic and NOS hydrographic surveys";
+  return L.layerGroup([
+    arcgis(SERVICES.bathyShade, {}, { maxZoom: 19, attribution }),
+    arcgis(SERVICES.bathyShadeHiRes, { format: "png32" }, { maxZoom: 19, minZoom: 12 })
+  ]);
+}
+
+// Depths (ft, positive down) at `count` evenly spaced points from a to b, in one request.
+// Returns [{ t, depthFt }] with t from 0 to 1, or [] if the service is unavailable.
+export async function depthProfile(a, b, count = 40) {
+  const q = new URLSearchParams({
+    geometry: JSON.stringify({ paths: [[[a[1], a[0]], [b[1], b[0]]]], spatialReference: { wkid: 4326 } }),
+    geometryType: "esriGeometryPolyline", sampleCount: String(count), returnFirstValueOnly: "true", outFields: "", f: "json"
+  });
+  const j = await withTimeout(getJSON(`${SERVICES.bathyDepth}/getSamples?${q}`), 8000);
+  const total = distanceFt(a, b) || 1;
+  return (j.samples || []).map(sm => {
+    const v = parseFloat(sm.value);
+    return { t: Math.min(1, distanceFt(a, [sm.location.y, sm.location.x]) / total), depthFt: isFinite(v) ? (v < 0 ? -v * 3.28084 : 0) : null };
+  }).sort((x, y) => x.t - y.t);
 }
 
 // Depth contour lines from NOAA nautical charts (drawn black by the service; CSS turns them white).

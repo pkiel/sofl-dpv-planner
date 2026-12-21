@@ -335,6 +335,8 @@
           <input type="number" id="route-speed" value="100" min="20" step="5"><span>ft/min</span>
         </label>
         <span id="draw-hint" class="tool-hint"></span>
+        <span class="tool-sep"></span>
+        <button id="btn-explore" class="tool" title="Measure distance and bearing between two points">Measure</button>
       </div>
       <div id="map"></div>
       <div class="legend" aria-label="Map legend">
@@ -345,6 +347,7 @@
         <span><i class="lg pk">P</i>Parking</span>
         <span><i class="lg stop">1</i>Your stops</span>
       </div>
+      <div id="measure-panel" class="measure-panel hidden" aria-live="polite"></div>
       <div id="sv-panel" class="sv-panel hidden"></div>
       <div id="flash" class="flash"></div>
     </section>
