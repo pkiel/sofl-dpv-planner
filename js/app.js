@@ -13,6 +13,7 @@ import { GOOGLE_MAPS_EMBED_KEY } from "./config.js";
 import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, DEFAULT_PREFS } from "./forecast.js";
 import { sheetHTML } from "./plansheet.js";
 import { wireProfile, setProfile, getProfile, DEFAULT_KEYS } from "./profile.js";
+import { createExplorer } from "./explore.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
@@ -132,7 +133,7 @@ function localDateStr(d = new Date()) {
 const route = { points: [], names: {}, markers: [], line: null, drawing: false, legsInfo: null, details: {}, things: [], start: "beach", manual: false, focusKey: "" };
 const pkey = p => p.map(v => v.toFixed(5)).join(",");
 const wpName = p => route.names[pkey(p)];
-let reefsLayer, wreckLayer, parkingLayer, coralLayer;
+let reefsLayer, wreckLayer, parkingLayer, coralLayer, explorer;
 const COLORS = { wreck: "#6b7280", reef: "#dc2626", coral: "#16a34a", site: "#0e7490" };
 const isWreck = r => r.noaa || /vessel/i.test(r.type);
 
@@ -168,6 +169,13 @@ function startApp() {
   SITES.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 7, color: "#fff", weight: 2, fillColor: COLORS.site, fillOpacity: 1 })
     .addTo(state.map).bindTooltip(s.name).on("click", e => { L.DomEvent.stop(e); sel.value = s.id; selectSite(s); }));
   state.map.on("click", onMapClick);
+  explorer = createExplorer({
+    map: state.map, panel: $("#measure-panel"), button: $("#btn-explore"),
+    places: () => (state.reefs || []).concat(SITES),
+    speedFtMin: () => Number($("#route-speed").value) || 100,
+    hide: [reefsLayer, contours]
+  });
+  $("#btn-explore").onclick = () => { if (route.drawing) setDrawing(false); explorer.toggle(); };
   loadWrecks();
   loadCoral();
 
@@ -260,6 +268,7 @@ function selectSite(site, { keepRoute = false } = {}) {
 // ---------- Map clicks ----------
 async function onMapClick(e) {
   const p = [e.latlng.lat, e.latlng.lng];
+  if (explorer?.active) return explorer.click(e);
   if (route.drawing) { route.points.push(p); redrawRoute(); return; }
   const pop = L.popup().setLatLng(e.latlng).setContent(`<div class="small">Looking up depth and reef type…</div>`).openOn(state.map);
   const [depth, hab] = await Promise.all([depthAt(...p), habitatAt(...p).catch(() => null)]);
@@ -284,6 +293,7 @@ async function onMapClick(e) {
 }
 
 function setDrawing(on) {
+  if (on && explorer?.active) explorer.toggle(false);
   route.drawing = on;
   $("#btn-draw").textContent = on ? "Done" : "Draw";
   $("#btn-draw").classList.toggle("active", on);
