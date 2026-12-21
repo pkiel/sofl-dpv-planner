@@ -2,6 +2,7 @@
 //  - FWC Unified Florida Reef Tract Map (benthic habitat)
 //  - FWC Artificial Reef Locations (wrecks and reef modules)
 //  - NOAA NCEI bathymetry (the data behind NOAA's Bathymetric Data Viewer)
+//  - NOAA BlueTopo (Office of Coast Survey's best-available bathymetry, via nowCOAST)
 //  - Esri Imagery and OpenStreetMap basemaps
 
 import { distanceFt } from "./geo.js";
@@ -13,7 +14,11 @@ export const SERVICES = {
   bathyShade: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic_hillshade/ImageServer",
   bathyDepth: "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer",
   // High-resolution NOS hydrographic surveys (BAG). Shows individual wrecks; transparent where unsurveyed.
-  bathyShadeHiRes: "https://gis.ngdc.noaa.gov/arcgis/rest/services/bag_hillshades_subsets/ImageServer"
+  bathyShadeHiRes: "https://gis.ngdc.noaa.gov/arcgis/rest/services/bag_hillshades_subsets/ImageServer",
+  // NOAA BlueTopo: Coast Survey's merge of every survey and topobathy lidar it has, gridded at
+  // 2-16 m. Fills the stretches where the NCEI model is smooth (mostly east of 80°W off Palm Beach).
+  blueTopoShade: "https://nowcoast.noaa.gov/geoserver/gwc/service/wmts/rest/bluetopo:hillshade/nbs_hillshade/EPSG:3857/EPSG:3857:{z}/{y}/{x}?format=image/png8",
+  blueTopoWms: "https://nowcoast.noaa.gov/geoserver/ows"
 };
 
 const R = 6378137; // web mercator sphere radius
@@ -57,12 +62,16 @@ export function makeReefLayer() {
     { opacity: 0.55, maxZoom: 19, attribution: "Reef habitat: FWC/FWRI Unified Florida Reef Tract Map" });
 }
 
-// Shaded-relief seafloor: NCEI's coastal DEM mosaic everywhere, with the sharper NOS survey
-// hillshades drawn on top where they exist (those show wrecks and ledges in detail).
+// Shaded-relief seafloor, three NOAA sources stacked:
+//  1. NCEI's coastal DEM mosaic everywhere (gives the depth colors).
+//  2. BlueTopo relief blended in (CSS multiply), which brings out reef ledges where the NCEI
+//     model is smooth. Capped at z16: past that its 2-16 m grid only shows tile seams.
+//  3. NOS survey hillshades on top where they exist (the sharpest; show wrecks in detail).
 export function makeBathyLayer() {
-  const attribution = "Bathymetry: NOAA NCEI DEM mosaic and NOS hydrographic surveys";
+  const attribution = "Bathymetry: NOAA NCEI DEM mosaic, NOAA BlueTopo and NOS hydrographic surveys";
   return L.layerGroup([
     arcgis(SERVICES.bathyShade, {}, { maxZoom: 19, attribution }),
+    L.tileLayer(SERVICES.blueTopoShade, { maxZoom: 19, maxNativeZoom: 16, minZoom: 9, opacity: 0.8, className: "bluetopo-relief" }),
     arcgis(SERVICES.bathyShadeHiRes, { format: "png32" }, { maxZoom: 19, minZoom: 12 })
   ]);
 }
@@ -144,7 +153,7 @@ export async function habitatsAlong(points) {
 }
 
 // ---------- Depth ----------
-// Depth in feet (positive down) or null. Tries NOAA NCEI bathymetry first, then the nearest
+// Depth in feet (positive down) or null. Tries NOAA NCEI bathymetry first, then NOAA BlueTopo, then the nearest
 // soundings on NOAA's electronic nautical charts (harbor, approach, then coastal scale).
 const ENC = "https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect";
 // Soundings get sparse offshore, so the coarser charts search a wider radius (meters).
@@ -162,6 +171,21 @@ async function depthFromNcei(lat, lon) {
   });
   const j = await getJSON(`${SERVICES.bathyDepth}/identify?${q}`);
   const v = parseFloat(j.value);
+  if (!isFinite(v)) throw new Error("no value");
+  return v < 0 ? -v * 3.28084 : 0;
+}
+
+// BlueTopo elevation at a point (meters, negative down) through nowCOAST's WMS.
+async function depthFromBlueTopo(lat, lon) {
+  const d = 0.0005;
+  const q = new URLSearchParams({
+    service: "WMS", version: "1.1.1", request: "GetFeatureInfo", layers: "bluetopo:bathymetry",
+    query_layers: "bluetopo:bathymetry", styles: "", srs: "EPSG:4326",
+    bbox: `${lon - d},${lat - d},${lon + d},${lat + d}`, width: "3", height: "3", x: "1", y: "1",
+    info_format: "application/json"
+  });
+  const j = await getJSON(`${SERVICES.blueTopoWms}?${q}`);
+  const v = parseFloat(j.features?.[0]?.properties?.ELEVATION);
   if (!isFinite(v)) throw new Error("no value");
   return v < 0 ? -v * 3.28084 : 0;
 }
@@ -191,7 +215,10 @@ export async function depthAt(lat, lon) {
   if (depthCache.has(key)) return depthCache.get(key);
   let d = null;
   try { d = await withTimeout(depthFromNcei(lat, lon), 3000); }
-  catch { d = await depthFromCharts(lat, lon).catch(() => null); }
+  catch {
+    try { d = await withTimeout(depthFromBlueTopo(lat, lon), 3000); }
+    catch { d = await depthFromCharts(lat, lon).catch(() => null); }
+  }
   depthCache.set(key, d);
   return d;
 }
