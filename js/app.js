@@ -26,10 +26,12 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const show = (el, on = true) => el.classList.toggle("hidden", !on);
+// The map opens on the whole region, Stuart and Jupiter down to Key Largo.
+const SOFLA_BOUNDS = [[25.1, -80.55], [27.25, -79.85]];
 const fmt = (v, d = 0) => (v == null || !isFinite(v) ? "–" : Number(v).toFixed(d));
 const ftToYd = ft => ft / 3;
 
-const state = { site: SITES[0], data: {}, map: null, marker: null, appStarted: false, lastPlan: null, openPlan: null, userName: "" };
+const state = { site: null, data: {}, map: null, marker: null, appStarted: false, lastPlan: null, openPlan: null, userName: "" };
 
 // ---------------- Auth views ----------------
 function authPane(name) {
@@ -140,7 +142,7 @@ const isWreck = r => r.noaa || /vessel/i.test(r.type);
 
 function startApp() {
   const sel = $("#site-select");
-  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="custom" disabled>Custom spot (from map)</option>`;
+  sel.innerHTML = `<option value="" disabled selected>Choose an entry…</option>` + SITES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("") + `<option value="custom" disabled>Custom spot (from map)</option>`;
   sel.onchange = () => selectSite(SITES.find(s => s.id === sel.value));
 
   const today = new Date();
@@ -151,7 +153,7 @@ function startApp() {
 
   // Map and layers
   const bases = makeBaseLayers();
-  state.map = L.map("map", { layers: [bases.Satellite], zoomControl: false }).setView([26.5, -80.05], 10);
+  state.map = L.map("map", { layers: [bases.Satellite], zoomControl: false }).setView([26.2, -80.1], 8);
   L.control.zoom({ position: "bottomright" }).addTo(state.map);
   reefsLayer = makeReefLayer().addTo(state.map);
   const contours = makeContourLayer();
@@ -186,6 +188,11 @@ function startApp() {
     if (explorer.active) setSheet("peek"); // on phones, get the panel out of the way of the map
   };
   initMobile({ panel: $("#panel"), handle: $("#sheet-handle"), zone: $("#app-view"), map: state.map });
+  // Open on the whole region. A fractional zoom fits it snugly; the first zoom after that snaps back to whole steps.
+  state.map.options.zoomSnap = 0.25;
+  const pad = mapPadding(); // phones: keep it clear of the bottom sheet; desktop: of the toolbar and legend
+  state.map.fitBounds(SOFLA_BOUNDS, { animate: false, ...(pad.paddingTopLeft ? pad : { paddingTopLeft: [10, 80], paddingBottomRight: [10, 50] }) });
+  state.map.options.zoomSnap = 1;
   loadWrecks();
   loadCoral();
 
@@ -232,7 +239,7 @@ function startApp() {
     renderPlan();
   };
   $("#btn-save-plan").onclick = () => saveCurrentPlan();
-  $("#btn-print").onclick = () => showSheet({ ...currentPlanRecord(), owner_name: state.userName });
+  $("#btn-print").onclick = () => state.site ? showSheet({ ...currentPlanRecord(), owner_name: state.userName }) : flash("Choose an entry or add a stop first.");
 
   // Suggestions
   $("#interest-boxes").innerHTML = Object.entries(INTERESTS)
@@ -243,7 +250,9 @@ function startApp() {
   wireSearchBox($("#search"), $("#search-results"), it => { setSheet("peek"); it.go(); });
   wireSearchBox($("#stop-search"), $("#stop-results"), it => { if (it.p) addToRoute(it.p, it.name); $("#stop-search").value = ""; });
   buildSearchIndex();
-  openDeepLink() || selectSite(SITES[0]);
+  // No entry is picked at start: the map opens on all of South Florida and the diver picks a beach,
+  // a stop or "Start here" wherever they are.
+  openDeepLink() || showNoSite();
   renderPlan();
   refreshPlans();
 }
@@ -274,6 +283,20 @@ function selectSite(site, { keepRoute = false } = {}) {
   loadConditions();
   loadWeekStrip();
 }
+
+// Before any entry is chosen: the whole region on the map, and prompts instead of conditions.
+function showNoSite() {
+  $("#route-site").textContent = "";
+  $("#site-notes").textContent = "Tap a beach on the map or pick one above. You can also add a stop first and use a suggested entry.";
+  $("#site-links").innerHTML = "";
+  $("#week-site").textContent = "";
+  $("#week").innerHTML = `<span class="muted small">Choose an entry to see the 7-day forecast.</span>`;
+  $("#week-detail").textContent = "";
+  $("#rating").innerHTML = `<span class="muted">Choose an entry to see conditions.</span>`;
+  renderRoute();
+}
+
+const nearestSite = p => SITES.reduce((b, s) => { const d = distanceFt(p, [s.lat, s.lon]); return !b || d < b.d ? { s, d } : b; }, null);
 
 // ---------- Map clicks ----------
 async function onMapClick(e) {
@@ -349,10 +372,28 @@ function popupWithAdd(html, p, name) {
 }
 
 function addToRoute(p, name) {
-  if (!route.points.length) route.points = [[state.site.lat, state.site.lon]];
+  let firstSite = null;
+  if (!route.points.length && route.start === "beach") {
+    // A known beach picked before any entry is the entry itself.
+    const n = nearestSite(p);
+    if (n.d < 500) { $("#site-select").value = n.s.id; selectSite(n.s); switchTab("route"); return; }
+  }
+  if (!route.points.length) {
+    if (route.start === "boat") {
+      route.points = [[p[0], p[1] + 0.002]];
+      route.names[pkey(route.points[0])] = "Boat drop";
+    } else {
+      // No entry yet: start from the closest known beach, then switch to the best suggested entry.
+      if (!state.site) firstSite = nearestSite(p).s;
+      const s = state.site || firstSite;
+      route.points = [[s.lat, s.lon]];
+      route.autoEntry = true;
+    }
+  }
   if (route.points.some(q => pkey(q) === pkey(p))) return;
   route.points.push(p);
   if (name) route.names[pkey(p)] = name;
+  if (firstSite) { $("#site-select").value = firstSite.id; selectSite(firstSite, { keepRoute: true }); }
   redrawRoute();
   fitRoute();
   switchTab("route");
@@ -593,7 +634,7 @@ async function nameEntryFromPlace(e) {
 function syncSiteToEntry() {
   const e = route.points[0];
   if (!e) return;
-  if (distanceFt(e, [state.site.lat, state.site.lon]) < 100) {
+  if (state.site && distanceFt(e, [state.site.lat, state.site.lon]) < 100) {
     // Same spot; keep a custom entry's name in step with the stop list.
     if (state.site.id === "custom" && wpName(e) && state.site.name !== wpName(e)) {
       state.site.name = wpName(e);
@@ -656,13 +697,13 @@ function setStartMode(mode) {
     }
   } else {
     $("#return-mode").value = "retrace";
-    if (route.names[pkey(route.points[0])] === "Boat drop") {
+    if (state.site && route.points.length && route.names[pkey(route.points[0])] === "Boat drop") {
       delete route.names[pkey(route.points[0])];
       route.points[0] = [state.site.lat, state.site.lon];
     }
   }
   show($("#getting-there"), mode === "beach");
-  $("#route-site").textContent = mode === "boat" ? "by boat" : `from ${state.site.name}`;
+  $("#route-site").textContent = mode === "boat" ? "by boat" : state.site ? `from ${state.site.name}` : "";
   redrawRoute();
   renderPlan(); // boat drops plan min gas for a direct ascent, beach entries for a tow home
   fitRoute();
@@ -751,12 +792,15 @@ function loadEntrySuggestions(force = false) {
       return;
     }
     if (entryKey !== key) return;
+    const auto = route.autoEntry;
+    route.autoEntry = false;
     if (!list.length) { el.innerHTML = `<p class="muted small">No public parking near the beach within 2 miles of your first stop. Drag the E marker to set your entry.</p>`; return; }
     el.innerHTML = `<div class="sub-title">Suggested entries <span class="muted">closest beach to parking, for ${esc(wpName(target) || "stop 1")}</span></div><ul class="entries">` +
       list.map((o, i) => `<li><div><strong>Beach by ${esc(o.name)}</strong>${i === 0 ? ` <span class="pill best">Best</span>` : ""}<br>
         <span class="muted small">${fmt(o.walkFt / 3)} yd walk from parking · ${fmt(o.scootMin, 1)} min scoot (${fmt(o.scootFt / 3)} yd)${o.fee === "yes" ? " · paid" : o.fee === "no" ? " · free" : ""}</span></div>
         <button class="btn small ghost" data-entry="${i}">Use</button></li>`).join("") + `</ul>`;
     el.querySelectorAll("[data-entry]").forEach(b => b.onclick = () => useEntry(list[+b.dataset.entry]));
+    if (auto) useEntry(list[0]); // the route started with no entry, so take the best one
   }, 500);
 }
 
@@ -1116,6 +1160,7 @@ function windowPrefs() {
 }
 async function loadWeekStrip() {
   const site = state.site;
+  if (!site) return;
   const key = `${site.id}:${site.lat.toFixed(3)},${site.lon.toFixed(3)}`;
   $("#week-site").textContent = `at ${site.name}`;
   let hit = weekCache.get(key);
@@ -1130,7 +1175,7 @@ async function loadWeekStrip() {
   renderWeek();
 }
 function renderWeek() {
-  if (!state.week) return;
+  if (!state.week || !state.site) return;
   const prefs = windowPrefs();
   const days = diveWindows(state.week, state.site, prefs);
   const sel = $("#dive-date").value;
@@ -1256,6 +1301,7 @@ async function saveAlertsForm(e) {
 // ---------- Conditions ----------
 async function loadConditions() {
   const site = state.site;
+  if (!site) return;
   const { lat, lon, tideStation } = site;
   const date = $("#dive-date").value;
   $("#rating").innerHTML = `<span class="muted">Loading live data…</span>`;
@@ -1282,6 +1328,7 @@ const timeStr = d => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digi
 function stat(k, v, s = "") { return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
 
 function renderConditions() {
+  if (!state.site) return;
   const { tides, weather, marine, alerts, errors = [] } = state.data;
   const w = hourAt("weather"), m = hourAt("marine");
 
@@ -1500,6 +1547,7 @@ function setOpenPlan(p) {
 
 async function saveCurrentPlan(asNew = false) {
   const msg = $("#save-msg");
+  if (!state.site) { msg.className = "msg"; msg.textContent = "Choose an entry or add a stop first."; return; }
   const rec = currentPlanRecord();
   const id = asNew ? null : state.openPlan?.id;
   msg.className = "msg muted"; msg.textContent = "Saving…";
