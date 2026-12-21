@@ -7,7 +7,10 @@ import { compassWord, DEFAULT_VARIATION_W } from "./route.js";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hdg = v => String(Math.round(v) % 360).padStart(3, "0") + "°";
 
-const pinIcon = cls => L.divIcon({ className: "", html: `<div class="m-pin ${cls}"><i></i></div>`, iconSize: [22, 34], iconAnchor: [11, 34] });
+const coarse = () => window.matchMedia("(pointer: coarse)").matches;
+const pinIcon = cls => coarse()
+  ? L.divIcon({ className: "", html: `<div class="m-pin touch ${cls}"><i></i></div>`, iconSize: [32, 44], iconAnchor: [16, 44] })
+  : L.divIcon({ className: "", html: `<div class="m-pin ${cls}"><i></i></div>`, iconSize: [22, 34], iconAnchor: [11, 34] });
 
 /**
  * opts.map         Leaflet map
