@@ -244,6 +244,8 @@ li.ret .leg-n { background: var(--muted); }
 
 /* Depth contours from NOAA charts are black lines; flip them to white over satellite. */
 .contours { filter: invert(1); }
+/* BlueTopo relief is grey; lift flat seafloor to white and multiply it into the colored NCEI shading. */
+.bluetopo-relief { filter: brightness(1.5); mix-blend-mode: multiply; }
 
 /* Directions: Google-Maps-style stop list */
 .start-seg { margin-bottom: .4rem; }
