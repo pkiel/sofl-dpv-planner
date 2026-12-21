@@ -431,12 +431,30 @@ function buildSearchIndex() {
   for (const r of state.reefs || []) {
     if (r.name === "Wreck" && !r.depthFt) continue;
     const kind = isWreck(r) ? "Wreck" : "Artificial reef";
-    items.push({ name: r.name, kind: `${kind}${r.depthFt ? ` · ${fmt(r.depthFt)} ft` : ""}`, p: [r.lat, r.lon], go: () => openMarker(r.marker, [r.lat, r.lon]) });
+    items.push({
+      name: r.name, kind: `${kind}${r.depthFt ? ` · ${fmt(r.depthFt)} ft` : ""}`, p: [r.lat, r.lon], go: () => openMarker(r.marker, [r.lat, r.lon]),
+      aka: otherNames(r), text: [r.description, r.material].filter(Boolean).join(" ")
+    });
   }
   for (const c of state.coralClusters || []) {
     for (const nm of [...c.mon.map(m => m.name), ...c.treat.map(t => t.site)]) items.push({ name: nm, kind: "Corals", p: [c.lat, c.lon], go: () => openMarker(c.marker, [c.lat, c.lon]) });
   }
   state.searchItems = items;
+}
+
+// Ship names a reef or wreck went by before it was renamed for a sponsor, e.g. FWC's
+// "Cleve Jones, Sr." is described as `232' Steel Freighter, the "Jupiter Star"`.
+const normName = t => (t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+function otherNames(r) {
+  const d = r.description || "", key = t => normName(t).replace(/ /g, "");
+  const own = key(r.name), out = [];
+  const add = nm => { const k = key(nm); if (k.length > 1 && !own.includes(k) && !out.some(o => key(o) === k)) out.push(nm); };
+  for (const m of d.matchAll(/["\u201c]([^"\u201d]{2,60})["\u201d]/g)) {
+    if (/\bnear\b[^.]{0,30}$/i.test(d.slice(0, m.index))) continue; // a neighbouring wreck, not this one
+    add(m[1].trim().replace(/[.,;]$/, ""));
+  }
+  for (const m of d.matchAll(/\bAKA\s+([A-Z][\w'&-]*(?:\s+[A-Z][\w'&-]*)*)/g)) add(m[1]);
+  return out;
 }
 
 function openMarker(marker, p) {
@@ -450,7 +468,7 @@ function openMarker(marker, p) {
 
 function wireSearchBox(input, box, onPick) {
   let results = [], on = 0;
-  const norm = t => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "");
+  const norm = normName;
   const render = () => {
     box.innerHTML = results.map((r, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}"><span>${esc(r.name)}</span><span class="k">${esc(r.kind)}</span></button>`).join("");
     show(box, results.length > 0);
@@ -461,11 +479,18 @@ function wireSearchBox(input, box, onPick) {
     const q = norm(input.value.trim());
     if (q.length < 2) { results = []; render(); return; }
     const words = q.split(" ").filter(Boolean);
-    results = (state.searchItems || [])
-      .map(it => ({ it, n: norm(it.name) }))
-      .filter(x => words.every(w => x.n.includes(w)))
-      .sort((a, b) => (b.n.startsWith(q) - a.n.startsWith(q)) || a.n.length - b.n.length)
-      .slice(0, 8).map(x => x.it);
+    const hit = t => words.every(w => t.includes(w));
+    // Rank: current name, then a former/other ship name, then anything in the description.
+    results = (state.searchItems || []).map(it => {
+      const n = norm(it.name);
+      if (hit(n)) return { it, n, rank: n.startsWith(q) ? 0 : 1 };
+      const aka = (it.aka || []).find(a => hit(norm(a)));
+      if (aka) return { it, n, rank: norm(aka).startsWith(q) ? 2 : 3, via: `the “${aka}”` };
+      if (it.text && hit(norm(it.text))) return { it, n, rank: 4, via: "in description" };
+      return null;
+    }).filter(Boolean)
+      .sort((a, b) => a.rank - b.rank || a.n.length - b.n.length)
+      .slice(0, 8).map(x => x.via ? { ...x.it, kind: `${x.via} · ${x.it.kind}` } : x.it);
     on = 0; render();
   };
   input.onkeydown = e => {
