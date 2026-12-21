@@ -14,6 +14,7 @@ import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, DEFAULT_PREF
 import { sheetHTML } from "./plansheet.js";
 import { wireProfile, setProfile, getProfile, DEFAULT_KEYS } from "./profile.js";
 import { createExplorer } from "./explore.js";
+import { initMobile, setSheet, mapPadding, centerOn } from "./mobile.js";
 
 // Read the auth redirect type before Supabase consumes the URL hash.
 let hashType = new URLSearchParams(location.hash.slice(1)).get("type");
@@ -175,7 +176,12 @@ function startApp() {
     places: () => (state.reefs || []).concat(SITES),
     speedFtMin: () => Number($("#route-speed").value) || 100
   });
-  $("#btn-explore").onclick = () => { if (route.drawing) setDrawing(false); explorer.toggle(); };
+  $("#btn-explore").onclick = () => {
+    if (route.drawing) setDrawing(false);
+    explorer.toggle();
+    if (explorer.active) setSheet("peek"); // on phones, get the panel out of the way of the map
+  };
+  initMobile({ panel: $("#panel"), handle: $("#sheet-handle"), zone: $("#app-view"), map: state.map });
   loadWrecks();
   loadCoral();
 
@@ -230,7 +236,7 @@ function startApp() {
   $("#suggest-text").oninput = e => applyParsed(parseRequest(e.target.value));
   $("#suggest-form").onsubmit = e => { e.preventDefault(); runSuggest(); };
 
-  wireSearchBox($("#search"), $("#search-results"), it => it.go());
+  wireSearchBox($("#search"), $("#search-results"), it => { setSheet("peek"); it.go(); });
   wireSearchBox($("#stop-search"), $("#stop-results"), it => { if (it.p) addToRoute(it.p, it.name); $("#stop-search").value = ""; });
   buildSearchIndex();
   openDeepLink() || selectSite(SITES[0]);
@@ -255,7 +261,7 @@ function selectSite(site, { keepRoute = false } = {}) {
     redrawRoute();
     if (keep) fitRoute();
   }
-  if (route.points.length < 2) state.map.setView([site.lat, site.lon], Math.max(state.map.getZoom(), 15));
+  if (route.points.length < 2) centerOn([site.lat, site.lon], Math.max(state.map.getZoom(), 15));
   $("#site-notes").textContent = site.notes;
   $("#site-links").innerHTML =
     `<a target="_blank" rel="noopener" href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${site.tideStation}">NOAA tide station</a> · ` +
@@ -299,6 +305,7 @@ function setDrawing(on) {
   $("#btn-draw").classList.toggle("active", on);
   $("#map").classList.toggle("drawing", on);
   $("#draw-hint").textContent = on ? "Tap the map to add waypoints." : "";
+  if (on) setSheet("peek");
 }
 
 // ---------- Wrecks & artificial reefs ----------
@@ -612,7 +619,7 @@ function fitRoute() {
   fitRoute.t = setTimeout(() => {
     if (route.points.length < 2) return;
     state.map.stop();
-    state.map.fitBounds(L.latLngBounds(route.points).pad(0.2), { maxZoom: 17 });
+    state.map.fitBounds(L.latLngBounds(route.points).pad(0.2), { maxZoom: 17, ...mapPadding() });
   }, 60);
 }
 
@@ -689,6 +696,31 @@ function renderStops() {
       dragFrom = null;
       route.manual = true;
       redrawRoute();
+    };
+  });
+  // Phones and tablets don't fire HTML drag events, so the grip also reorders with touch.
+  el.querySelectorAll("li:not(.first) .grip").forEach(grip => {
+    grip.onpointerdown = e => {
+      if (e.pointerType === "mouse") return;
+      e.preventDefault();
+      const from = +grip.closest("li").dataset.i;
+      let to = from;
+      grip.closest("li").classList.add("dragging");
+      grip.setPointerCapture(e.pointerId);
+      grip.onpointermove = ev => {
+        const li = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("#stops li");
+        el.querySelectorAll(".over").forEach(x => x.classList.remove("over"));
+        if (li) { to = Math.max(1, +li.dataset.i); li.classList.add("over"); }
+      };
+      grip.onpointerup = grip.onpointercancel = ev => {
+        grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+        el.querySelectorAll(".over, .dragging").forEach(x => x.classList.remove("over", "dragging"));
+        if (ev.type === "pointercancel" || to === from) return;
+        const [moved] = route.points.splice(from, 1);
+        route.points.splice(to, 0, moved);
+        route.manual = true;
+        redrawRoute();
+      };
     };
   });
 }
@@ -981,7 +1013,7 @@ function selectLot(i) {
   const p = parking.lots[i];
   parking.selected = pkey([p.lat, p.lon]);
   renderParking();
-  state.map.fitBounds(L.latLngBounds([[p.lat, p.lon], ...route.points]).pad(0.15), { maxZoom: 17 });
+  state.map.fitBounds(L.latLngBounds([[p.lat, p.lon], ...route.points]).pad(0.15), { maxZoom: 17, ...mapPadding() });
 }
 
 // Dotted walking line from the chosen lot to the entry, labelled in yards.

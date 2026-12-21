@@ -106,7 +106,8 @@
 
   <!-- ===== App ===== -->
   <main id="app-view" class="workspace hidden">
-    <aside class="panel">
+    <aside class="panel" id="panel">
+      <div class="sheet-handle" id="sheet-handle" role="button" tabindex="0" aria-label="Show more or less of the panel"><i></i></div>
       <div class="panel-head">
         <div class="field site-field">
           <label for="site-select">Entry</label>
@@ -321,6 +322,7 @@
         <div id="search-results" class="search-results hidden"></div>
       </div>
       <div class="map-tools">
+        <div class="tool-row">
         <button id="btn-draw" class="tool">Draw</button>
         <button id="btn-undo" class="tool" title="Undo last waypoint">Undo</button>
         <button id="btn-clear" class="tool" title="Clear route">Clear</button>
@@ -334,9 +336,10 @@
         <label class="tool speed" title="Scoot speed">
           <input type="number" id="route-speed" value="100" min="20" step="5"><span>ft/min</span>
         </label>
-        <span id="draw-hint" class="tool-hint"></span>
         <span class="tool-sep"></span>
         <button id="btn-explore" class="tool" title="Measure distance and bearing between two points">Measure</button>
+        </div>
+        <span id="draw-hint" class="tool-hint"></span>
       </div>
       <div id="map"></div>
       <div class="legend" aria-label="Map legend">
