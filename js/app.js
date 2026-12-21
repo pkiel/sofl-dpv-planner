@@ -3,7 +3,7 @@ import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, ra
 import { reserveAt, requirements, manualShape, gasPool, gaugeReading, DEFAULT_PLAN, TEXT_KEYS, CYLINDERS, cylinderById, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
-import { makeBaseLayers, makeReefLayer, makeContourLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
+import { makeBaseLayers, makeReefLayer, makeContourLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
 import { buildLegs, compassWord, DEFAULT_VARIATION_W, optimizeOrder, detourOptions } from "./route.js";
 import { distanceFt } from "./geo.js";
 import { canParkAt, findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
@@ -158,14 +158,18 @@ function startApp() {
   wreckLayer = L.layerGroup().addTo(state.map);
   parkingLayer = L.layerGroup().addTo(state.map);
   coralLayer = L.layerGroup().addTo(state.map);
-  L.control.layers(bases, {
-    "Seafloor relief (NOAA bathymetry)": makeBathyLayer(),
+  const layersCtl = L.control.layers(bases, {
     "Reef habitat (FWC Unified Reef Map)": reefsLayer,
     "Depth contours (NOAA charts)": contours,
     "Wrecks & artificial reefs": wreckLayer,
     "Corals": coralLayer,
     "Parking (OpenStreetMap)": parkingLayer
   }, { collapsed: true, position: "topright" }).addTo(state.map);
+  // On touch screens Leaflet's hover open/close fires on the same tap and shuts the menu at once.
+  // There, tapping the button opens it and tapping the map closes it.
+  if (matchMedia("(hover: none)").matches) {
+    L.DomEvent.off(layersCtl.getContainer(), { mouseenter: layersCtl._expandSafely, mouseleave: layersCtl.collapse }, layersCtl);
+  }
   L.control.scale({ imperial: true, metric: false }).addTo(state.map);
 
   SITES.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 7, color: "#fff", weight: 2, fillColor: COLORS.site, fillOpacity: 1 })

@@ -2,7 +2,7 @@
 //  - FWC Unified Florida Reef Tract Map (benthic habitat)
 //  - FWC Artificial Reef Locations (wrecks and reef modules)
 //  - NOAA NCEI bathymetry (the data behind NOAA's Bathymetric Data Viewer)
-//  - Esri Ocean / Imagery basemaps, OpenStreetMap
+//  - Esri Imagery and OpenStreetMap basemaps
 
 import { distanceFt } from "./geo.js";
 
@@ -45,11 +45,10 @@ function arcgis(base, params, options) {
 }
 
 export function makeBaseLayers() {
-  const attrEsri = "Tiles &copy; Esri, GEBCO, NOAA, Garmin, HERE and others";
   return {
     "Streets": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }),
     "Satellite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }),
-    "Ocean": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: attrEsri })
+    "Bathymetry": makeBathyLayer()
   };
 }
 
