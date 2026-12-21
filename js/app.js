@@ -3,7 +3,7 @@ import { fetchTides, fetchWeather, fetchMarine, fetchAlerts, tideAt, compass, ra
 import { reserveAt, requirements, manualShape, gasPool, gaugeReading, DEFAULT_PLAN, TEXT_KEYS, CYLINDERS, cylinderById, FT_PER_MIN_PER_KNOT } from "./planner.js";
 import * as store from "./store.js";
 import { drawSeafloor, DIVER_SVG, playExit } from "./login-scene.js";
-import { makeBaseLayers, makeReefLayer, makeContourLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
+import { makeBaseLayers, makeReefLayer, makeContourLayer, makeBathyLayer, loadArtificialReefs, loadCoralData, loadInterventionSites, commonCoralName, habitatAt, habitatsAlong, depthAt, distToSegmentFt } from "./layers.js";
 import { buildLegs, compassWord, DEFAULT_VARIATION_W, optimizeOrder, detourOptions } from "./route.js";
 import { distanceFt } from "./geo.js";
 import { canParkAt, findParking, directionsUrl, streetViewUrl, streetViewEmbed } from "./parking.js";
@@ -158,6 +158,7 @@ function startApp() {
   parkingLayer = L.layerGroup().addTo(state.map);
   coralLayer = L.layerGroup().addTo(state.map);
   L.control.layers(bases, {
+    "Seafloor relief (NOAA bathymetry)": makeBathyLayer(),
     "Reef habitat (FWC Unified Reef Map)": reefsLayer,
     "Depth contours (NOAA charts)": contours,
     "Wrecks & artificial reefs": wreckLayer,
@@ -172,8 +173,7 @@ function startApp() {
   explorer = createExplorer({
     map: state.map, panel: $("#measure-panel"), button: $("#btn-explore"),
     places: () => (state.reefs || []).concat(SITES),
-    speedFtMin: () => Number($("#route-speed").value) || 100,
-    hide: [reefsLayer, contours]
+    speedFtMin: () => Number($("#route-speed").value) || 100
   });
   $("#btn-explore").onclick = () => { if (route.drawing) setDrawing(false); explorer.toggle(); };
   loadWrecks();

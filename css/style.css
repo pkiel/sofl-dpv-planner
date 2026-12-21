@@ -410,7 +410,7 @@ li.ret .leg-n { background: var(--muted); }
 .check .inline-select { width: auto; display: inline-block; margin-left: .25rem; }
 .msg.note { color: var(--muted); }
 
-/* ===== Explore mode: bathymetry + measure ===== */
+/* ===== Measure mode ===== */
 #map.exploring, #map.exploring .leaflet-interactive { cursor: crosshair; }
 .m-pin { position: relative; width: 22px; height: 34px; }
 .m-pin::before { content: ""; position: absolute; left: 3px; top: 0; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 60%); }
@@ -422,8 +422,6 @@ li.ret .leg-n { background: var(--muted); }
 .measure-callout b { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
 .measure-callout em { font-style: normal; font-size: .75rem; margin-left: .2rem; }
 .measure-callout small { font-size: .72rem; font-weight: 600; opacity: .9; }
-.leaflet-tooltip.bathy-label { background: transparent; border: 0; box-shadow: none; padding: 0; font-weight: 700; font-size: .72rem; letter-spacing: .02em; text-transform: uppercase; color: #0f172a; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
-.leaflet-tooltip.bathy-label::before { display: none; }
 .measure-panel { position: absolute; z-index: 1001; left: 14px; bottom: 60px; width: min(400px, calc(100% - 28px)); background: var(--surface); border-radius: 12px; box-shadow: 0 8px 28px rgba(15,23,42,.25); padding: .7rem .9rem; }
 .mp-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .mp-head strong { font-size: .9rem; }

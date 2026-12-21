@@ -1,12 +1,11 @@
-// Explore mode: NOAA shaded-relief bathymetry plus a two-point measuring tool (distance and
-// bearing), for scouting before building a route. It never changes the route itself.
-import { makeBathyLayer, depthAt, depthProfile } from "./layers.js";
+// Measure mode: a two-point measuring tool (distance, bearing, depth profile) for scouting
+// before building a route. It never changes the route or the map layers.
+import { depthAt, depthProfile } from "./layers.js";
 import { distanceFt, bearingTrue } from "./geo.js";
 import { compassWord, DEFAULT_VARIATION_W } from "./route.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hdg = v => String(Math.round(v) % 360).padStart(3, "0") + "°";
-const LABEL_ZOOM = 15, MAX_LABELS = 120;
 
 const pinIcon = cls => L.divIcon({ className: "", html: `<div class="m-pin ${cls}"><i></i></div>`, iconSize: [22, 34], iconAnchor: [11, 34] });
 
@@ -14,15 +13,12 @@ const pinIcon = cls => L.divIcon({ className: "", html: `<div class="m-pin ${cls
  * opts.map         Leaflet map
  * opts.panel       element for the readout card
  * opts.button      the toolbar button that toggles the mode
- * opts.places()    [{ name, lat, lon }] for labels and snapping (wrecks, reefs)
+ * opts.places()    [{ name, lat, lon }] for naming snapped points (wrecks, reefs)
  * opts.speedFtMin() current scoot speed
- * opts.hide        layers to take off the map while exploring (restored after)
  */
 export function createExplorer(opts) {
   const { map, panel, button } = opts;
-  const bathy = makeBathyLayer();
-  const labels = L.layerGroup();
-  const ex = { active: false, a: null, b: null, nameA: null, nameB: null, pins: [], line: null, callout: null, hidden: [], seq: 0, hooked: new Set() };
+  const ex = { active: false, a: null, b: null, nameA: null, nameB: null, pins: [], line: null, callout: null, seq: 0, hooked: new Set() };
 
   function toggle(on = !ex.active) {
     ex.active = on;
@@ -30,24 +26,14 @@ export function createExplorer(opts) {
     button.textContent = on ? "Done measuring" : "Measure";
     map.getContainer().classList.toggle("exploring", on);
     if (on) {
-      ex.hidden = (opts.hide || []).filter(l => map.hasLayer(l));
-      ex.hidden.forEach(l => map.removeLayer(l));
-      bathy.addTo(map);
-      labels.addTo(map);
       map.closePopup();
-      map.on("moveend zoomend", drawLabels);
       map.on("popupopen", snapFromPopup);
       map.eachLayer(hookLayer);
       map.on("layeradd", onLayerAdd);
       document.addEventListener("keydown", onKey);
-      drawLabels();
       render();
     } else {
       clear();
-      map.removeLayer(bathy);
-      map.removeLayer(labels);
-      ex.hidden.forEach(l => l.addTo(map));
-      map.off("moveend zoomend", drawLabels);
       map.off("popupopen", snapFromPopup);
       map.off("layeradd", onLayerAdd);
       ex.hooked.forEach(unhookLayer);
@@ -184,18 +170,6 @@ export function createExplorer(opts) {
     if (box) box.innerHTML = profileSvg(prof, d, dA, dB);
   }
 
-  function drawLabels() {
-    labels.clearLayers();
-    if (!ex.active || map.getZoom() < LABEL_ZOOM) return;
-    const bounds = map.getBounds().pad(0.1);
-    let n = 0;
-    for (const p of opts.places()) {
-      if (!bounds.contains([p.lat, p.lon])) continue;
-      if (++n > MAX_LABELS) break;
-      L.tooltip({ permanent: true, direction: "right", offset: [6, 0], className: "bathy-label", interactive: false })
-        .setLatLng([p.lat, p.lon]).setContent(esc(p.name)).addTo(labels);
-    }
-  }
 
   return { toggle, click, get active() { return ex.active; }, refresh: render };
 }
