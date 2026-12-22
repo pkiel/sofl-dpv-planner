@@ -1,190 +1,202 @@
-// Dive-window alert emails: the part shared by the Supabase Edge Function (supabase/functions/dive-alerts)
-// and local test runs. No secrets live here; the caller passes in the database key and the mail sender.
-import { SITES, customSite } from "../../js/sites.js";
-import { loadWeek, diveWindows, windowSummary, dayLabel, hourLabel, localDate, weekday, LEVELS } from "../../js/forecast.js";
+// The nightly dive-window check: who gets an email, and about which days.
+// Shared by the Supabase Edge Function (supabase/functions/dive-alerts) and local test runs.
+// No secrets live here; the caller passes in the database key and the mail sender.
+import { LEVELS } from "../../js/core/conditions.js";
+import { diveWindows } from "../../js/core/dive-windows.js";
+import { customSite, SITES } from "../../js/core/sites.js";
+import { floridaDate, floridaHour, weekday } from "../../js/lib/time.js";
+import { loadForecast } from "../../js/services/weather.js";
+import { dailyEmail, weeklyEmail } from "./email.js";
 
-const UA = { "User-Agent": "dive-forecast-alerts" }; // NWS asks scripts to identify themselves
-
-// ---------- Email ----------
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLOR = { Good: "#16a34a", Fair: "#d97706", Poor: "#dc2626", Unknown: "#64748b" };
-const shortName = s => s.name.replace(/ \(.*\)$/, "");
-const hhmm = h => `${String(Math.floor(h)).padStart(2, "0")}:00`;
-let SITE_URL = "https://dive.patrickmkiel.com";
-const dayLink = (site, d) => `${SITE_URL}/?${site.planId ? `plan=${encodeURIComponent(site.planId)}` : `site=${encodeURIComponent(site.id)}`}&date=${d.date}${d.window ? `&time=${hhmm(d.window.start)}` : ""}`;
-const badge = lvl => `<span style="display:inline-block;padding:1px 8px;border-radius:999px;background:${COLOR[lvl]};color:#fff;font-size:12px;font-weight:700">${esc(lvl)}</span>`;
-
-function windowRow(site, d) {
-  return `<tr>
-    <td style="padding:6px 10px 6px 0;white-space:nowrap;vertical-align:top"><a href="${dayLink(site, d)}" style="color:#0e7490;font-weight:600;text-decoration:none">${esc(dayLabel(d.date))}</a></td>
-    <td style="padding:6px 10px 6px 0;vertical-align:top">${badge(d.level)}</td>
-    <td style="padding:6px 0;color:#334155;font-size:13px">${esc(windowSummary(d, site))}${d.score > 0 && d.window ? `<br><span style="color:#64748b">${esc(d.window.reasons.join("; "))}</span>` : ""}</td>
-  </tr>`;
-}
-
-function emailHTML({ intro, sections, downgrades, outlook }) {
-  const blocks = sections.map(({ site, days }) => `
-    <h3 style="margin:18px 0 4px;font-size:15px">${esc(site.name)}</h3>
-    <table style="border-collapse:collapse;font-size:14px">${days.map(d => windowRow(site, d)).join("")}</table>`).join("");
-  const down = downgrades.length ? `
-    <h3 style="margin:18px 0 4px;font-size:15px">No longer looking good</h3>
-    <ul style="margin:0;padding-left:18px;color:#334155;font-size:14px">${downgrades.map(({ site, d, was }) =>
-      `<li><a href="${dayLink(site, d)}" style="color:#0e7490">${esc(dayLabel(d.date))} at ${esc(shortName(site))}</a>: was ${esc(was)}, now ${esc(d.level)}${d.window ? ` (${esc(d.window.reasons.join("; "))})` : ""}</li>`).join("")}</ul>` : "";
-  return `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;max-width:620px">
-    <p style="font-size:15px">${intro}</p>
-    ${blocks}${down}${outlook || ""}
-    <p style="margin-top:24px;font-size:12px;color:#64748b">Times are entry times in Florida time. Ratings use model forecasts for wind, seas and ocean current plus NWS alerts, and can change. Check conditions on site and dive within your training.<br>
-    <a href="${SITE_URL}/?alerts" style="color:#64748b">Change or turn off these emails</a></p>
-  </div>`;
-}
-
-function emailText({ introText, sections, downgrades }) {
-  const lines = [introText, ""];
-  for (const { site, days } of sections) {
-    lines.push(site.name);
-    for (const d of days) lines.push(`  ${dayLabel(d.date)} ${d.level}: ${windowSummary(d, site)}  ${dayLink(site, d)}`);
-    lines.push("");
-  }
-  if (downgrades.length) {
-    lines.push("No longer looking good:");
-    for (const { site, d, was } of downgrades) lines.push(`  ${dayLabel(d.date)} at ${shortName(site)}: was ${was}, now ${d.level}`);
-    lines.push("");
-  }
-  lines.push(`Change or turn off these emails: ${SITE_URL}/?alerts`);
-  return lines.join("\n");
-}
-
+const SITE_URL = "https://dive.patrickmkiel.com";
+const HEADERS = { "User-Agent": "dive-forecast-alerts" }; // NWS asks scripts to identify themselves
+const LAST_RUN_HOUR = 4;
+const DROPPED = "dropped"; // told about a day that later got worse
 
 /**
  * Runs one night's check.
- *   supabaseUrl, dbKey: project URL and a secret (service role) key, used only for the forecast_alerts table
- *   send({ to, subject, text, html }): sends one email
- *   dry: draft emails into the log, change nothing; force: ignore the midnight and once-a-night guards
- *   onlyEmail: only this diver
+ *   supabaseUrl, dbKey  project URL and a secret (service role) key
+ *   send({ to, subject, text, html })  sends one email
+ *   dry        draft emails into the log and change nothing
+ *   force      ignore the midnight and once-a-night guards
+ *   onlyEmail  check only this diver
  * Returns { lines, sent, failed }.
  */
-export async function runAlerts({ supabaseUrl, dbKey, send, siteUrl, dry = false, force = false, onlyEmail = "", now = new Date() }) {
-  if (siteUrl) SITE_URL = siteUrl.replace(/\/$/, "");
-  const lines = [];
-  const log = s => { lines.push(s); console.log(s); };
-  const today = localDate(now);
-  const floridaHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now);
-  const db = async (path, opts = {}) => {
-    const headers = { apikey: dbKey, "Content-Type": "application/json", ...(opts.headers || {}) };
-    if (dbKey.startsWith("eyJ")) headers.Authorization = `Bearer ${dbKey}`; // legacy JWT service_role key
-    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, { ...opts, headers });
+export async function runAlerts({
+  supabaseUrl,
+  dbKey,
+  send,
+  siteUrl,
+  dry = false,
+  force = false,
+  onlyEmail = "",
+  now = new Date()
+}) {
+  const result = { lines: [], sent: 0, failed: 0 };
+  const log = line => {
+    result.lines.push(line);
+    console.log(line);
+  };
+  const today = floridaDate(now);
+  const hour = floridaHour(now);
+  const baseUrl = (siteUrl || SITE_URL).replace(/\/$/, "");
+
+  // The schedule fires at 04:05 and 05:05 UTC so one run lands just after midnight in both EST and EDT.
+  if (!force && hour > LAST_RUN_HOUR) {
+    log(`It's ${hour}:00 in Florida, not just after midnight. Nothing to do.`);
+    return result;
+  }
+
+  const db = database(supabaseUrl, dbKey);
+  const divers = (await db("forecast_alerts?enabled=eq.true&select=*"))
+    .filter(diver => !onlyEmail || diver.email.toLowerCase() === onlyEmail.toLowerCase())
+    .filter(diver => force || diver.last_run_on !== today);
+  log(`${divers.length} diver(s) to check for ${today}${dry ? " (dry run)" : ""}`);
+  if (!divers.length) return result;
+
+  const watchedPlans = await loadWatchedPlans(db, divers);
+  const spotsByDiver = new Map(divers.map(diver => [diver, [...watchedBeaches(diver), ...watchedPlans(diver)]]));
+  const forecasts = await loadForecasts([...spotsByDiver.values()].flat(), log);
+
+  for (const [diver, spots] of spotsByDiver) {
+    try {
+      const weeks = spots
+        .filter(spot => forecasts.has(spotKey(spot)))
+        .map(spot => ({ spot, days: diveWindows(forecasts.get(spotKey(spot)), spot, preferences(diver)) }));
+      if (!weeks.length) {
+        log(`${diver.email}: no forecast for their sites or plans, skipped`);
+        continue;
+      }
+      const { mail, notified } = checkDiver(diver, weeks, { today, siteUrl: baseUrl });
+      if (!mail) log(`${diver.email}: nothing new`);
+      else if (dry) log(`\n--- To: ${diver.email}\nSubject: ${mail.subject}\n${mail.text}\n`);
+      else {
+        await send({ to: diver.email, ...mail });
+        log(`${diver.email}: sent "${mail.subject}"`);
+      }
+      if (mail) result.sent++;
+      if (!dry) {
+        await db(`forecast_alerts?user_id=eq.${diver.user_id}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ notified, last_run_on: today })
+        });
+      }
+    } catch (err) {
+      result.failed++;
+      log(`${diver.email}: ${err.message}`);
+    }
+  }
+  log(`Done: ${result.sent} email(s)${dry ? " drafted" : " sent"}, ${result.failed} failed.`);
+  return result;
+}
+
+/** A minimal client for the project's REST API. */
+function database(supabaseUrl, key) {
+  const headers = { apikey: key, "Content-Type": "application/json" };
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`; // legacy JWT service_role key
+  return async (path, options = {}) => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      ...options,
+      headers: { ...headers, ...options.headers }
+    });
     if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
     return res.status === 204 ? null : res.json();
   };
+}
 
-  // The schedule fires at 04:05 and 05:05 UTC so one run lands just after midnight in both EST and EDT.
-  if (!force && floridaHour > 4) { log(`It's ${floridaHour}:00 in Florida, not just after midnight. Nothing to do.`); return { lines, sent: 0, failed: 0 }; }
+const preferences = diver => ({
+  minLevel: diver.min_level,
+  earliest: diver.earliest_hour,
+  latest: diver.latest_hour,
+  minHours: diver.min_hours,
+  days: diver.dive_days
+});
 
-  let rows = await db("forecast_alerts?enabled=eq.true&select=*");
-  if (onlyEmail) rows = rows.filter(r => r.email.toLowerCase() === onlyEmail.toLowerCase());
-  if (!force) rows = rows.filter(r => r.last_run_on !== today);
-  log(`${rows.length} diver(s) to check for ${today}${dry ? " (dry run)" : ""}`);
-  if (!rows.length) return { lines, sent: 0, failed: 0 };
+// ---------- Spots to check ----------
+const watchedBeaches = diver => (diver.sites || []).map(id => SITES.find(s => s.id === id)).filter(Boolean);
 
-  // Saved dive plans being watched. A diver only gets alerts for their own plans and plans shared with them.
-  const planIds = [...new Set(rows.flatMap(r => r.plan_ids || []))];
-  const plans = new Map();
-  let shares = [];
-  if (planIds.length) {
-    const list = `(${planIds.join(",")})`; // uuids, checked by the column type
-    for (const pl of await db(`dive_plans?id=in.${list}&select=id,user_id,name,site`)) plans.set(pl.id, pl);
-    shares = await db(`plan_shares?plan_id=in.${list}&select=plan_id,shared_with`);
+/** Loads every watched plan once. Returns a function giving a diver's plans: their own and ones shared with them. */
+async function loadWatchedPlans(db, divers) {
+  const ids = [...new Set(divers.flatMap(diver => diver.plan_ids || []))];
+  if (!ids.length) return () => [];
+  const list = `(${ids.join(",")})`; // uuids, checked by the column type
+  const [plans, shares] = await Promise.all([
+    db(`dive_plans?id=in.${list}&select=id,user_id,name,site`),
+    db(`plan_shares?plan_id=in.${list}&select=plan_id,shared_with`)
+  ]);
+  const canSee = (diver, plan) =>
+    plan.user_id === diver.user_id || shares.some(s => s.plan_id === plan.id && s.shared_with === diver.user_id);
+  const hasLocation = ({ site }) => Number.isFinite(+site?.lat) && Number.isFinite(+site?.lon);
+  return diver =>
+    (diver.plan_ids || [])
+      .map(id => plans.find(plan => plan.id === id))
+      .filter(plan => plan && hasLocation(plan) && canSee(diver, plan))
+      .map(planSpot);
+}
+
+/** A plan is forecast at its own entry point, with the tide station and inlet rule of the beach it started from. */
+function planSpot({ id, name, site }) {
+  const [lat, lon] = [+site.lat, +site.lon];
+  const beach = SITES.find(s => s.id === site.id) || customSite(lat, lon);
+  return { ...beach, id: `plan:${id}`, planId: id, name: `${name} (dive plan)`, lat, lon };
+}
+
+const spotKey = ({ lat, lon, tideStation }) => `${lat.toFixed(3)},${lon.toFixed(3)},${tideStation}`;
+
+/** One forecast per spot, shared by everyone watching it. Spots whose forecast failed are left out. */
+async function loadForecasts(spots, log) {
+  const unique = new Map(spots.map(spot => [spotKey(spot), spot]));
+  const forecasts = new Map();
+  await Promise.all(
+    [...unique].map(async ([key, spot]) => {
+      const forecast = await loadForecast(spot, { headers: HEADERS });
+      if (forecast.complete) forecasts.set(key, { ...forecast, tides: forecast.tides || [] });
+      else log(`Forecast failed for ${spot.name}: ${forecast.errors.join(", ")}`);
+    })
+  );
+  return forecasts;
+}
+
+// ---------- One diver ----------
+/**
+ * Works out tonight's email for a diver, if any, and what to remember they were told.
+ *   weeks  [{ spot, days }] from diveWindows()
+ */
+export function checkDiver(diver, weeks, { today, siteUrl }) {
+  const told = diver.notified || {};
+  const toldLevel = (spot, day) => told[`${spot.id}|${day.date}`];
+  const pickDays = (sections, keep) =>
+    sections
+      .map(({ spot, days }) => ({ spot, days: days.filter(day => keep(spot, day)) }))
+      .filter(({ days }) => days.length);
+
+  const good = pickDays(weeks, (spot, day) => day.ok && day.allowedDay);
+  // New: not emailed before for that spot and day, or it got better (Fair to Good).
+  const fresh = pickDays(good, (spot, day) => {
+    const was = toldLevel(spot, day);
+    return !was || was === DROPPED || LEVELS.indexOf(day.level) < LEVELS.indexOf(was);
+  });
+  // Days we said were good that have since dropped below their bar.
+  const dropped = weeks.flatMap(({ spot, days }) =>
+    days
+      .map(day => ({ spot, day, was: toldLevel(spot, day) }))
+      .filter(({ day, was }) => was && was !== DROPPED && day.allowedDay && !day.ok && day.score >= 0)
+  );
+
+  const weeklyDue = diver.weekly && weekday(today) === diver.weekly_day;
+  const nightly = !diver.daily ? [] : diver.only_new ? fresh : good;
+  const sections = weeklyDue ? good : nightly;
+  let mail = null;
+  if (weeklyDue) mail = weeklyEmail({ siteUrl, sections, dropped, outlook: weeks });
+  else if (nightly.length || (diver.daily && dropped.length)) {
+    mail = dailyEmail({ siteUrl, sections, dropped, onlyNew: diver.only_new });
   }
-  const canSee = (row, pl) => pl.user_id === row.user_id || shares.some(x => x.plan_id === pl.id && x.shared_with === row.user_id);
-  // A plan is forecast at its own entry point, with the tide station and inlet rule of the beach it started from.
-  const planTarget = pl => {
-    const lat = +pl.site.lat, lon = +pl.site.lon;
-    const base = SITES.find(x => x.id === pl.site.id) || customSite(lat, lon);
-    return { ...base, id: `plan:${pl.id}`, planId: pl.id, name: `${pl.name} (dive plan)`, lat, lon };
-  };
-  const targetsFor = row => [
-    ...(row.sites || []).map(id => SITES.find(x => x.id === id)).filter(Boolean),
-    ...(row.plan_ids || []).map(id => plans.get(id))
-      .filter(pl => pl && Number.isFinite(+pl.site?.lat) && Number.isFinite(+pl.site?.lon) && canSee(row, pl)).map(planTarget)
-  ];
 
-  // One forecast download per spot, shared by everyone watching it.
-  const wkey = t => `${t.lat.toFixed(3)},${t.lon.toFixed(3)},${t.tideStation || ""}`;
-  const weeks = new Map();
-  const spots = new Map();
-  for (const row of rows) for (const t of targetsFor(row)) if (!spots.has(wkey(t))) spots.set(wkey(t), t);
-  await Promise.all([...spots].map(async ([k, t]) => {
-    try { weeks.set(k, await loadWeek(t, { headers: UA })); }
-    catch (err) { log(`Forecast failed for ${t.name}: ${err.message}`); }
-  }));
-
-  let sent = 0, failed = 0;
-  for (const row of rows) {
-    try {
-      const prefs = { minLevel: row.min_level, earliest: row.earliest_hour, latest: row.latest_hour, minHours: row.min_hours, days: row.dive_days };
-      const notified = { ...(row.notified || {}) };
-      const perSite = targetsFor(row).filter(t => weeks.has(wkey(t)))
-        .map(site => ({ site, days: diveWindows(weeks.get(wkey(site)), site, prefs) }));
-      if (!perSite.length) { log(`${row.email}: no forecast for their sites or plans, skipped`); continue; }
-
-      const good = perSite.map(({ site, days }) => ({ site, days: days.filter(d => d.ok && d.allowedDay) })).filter(x => x.days.length);
-      // New = not emailed before for that site and day, or it got better (Fair -> Good).
-      const isNew = (site, d) => { const was = notified[`${site.id}|${d.date}`]; return !was || was === "dropped" || LEVELS.indexOf(d.level) < LEVELS.indexOf(was); };
-      const fresh = good.map(({ site, days }) => ({ site, days: days.filter(d => isNew(site, d)) })).filter(x => x.days.length);
-      // Days we said were good that have since dropped below their bar.
-      const downgrades = [];
-      for (const { site, days } of perSite) for (const d of days) {
-        const was = notified[`${site.id}|${d.date}`];
-        if (was && was !== "dropped" && d.allowedDay && !d.ok && d.score >= 0) downgrades.push({ site, d, was });
-      }
-
-      const weeklyDue = row.weekly && weekday(today) === row.weekly_day;
-      const dailyList = row.daily ? (row.only_new ? fresh : good) : [];
-      let mail = null;
-      const count = arr => arr.reduce((n, x) => n + x.days.length, 0);
-      if (weeklyDue) {
-        const n = count(good);
-        const outlookAll = `<h3 style="margin:22px 0 4px;font-size:15px">All 7 days</h3>` + perSite.map(({ site, days }) =>
-          `<p style="margin:8px 0 2px;font-weight:600;font-size:14px">${esc(shortName(site))}</p><table style="border-collapse:collapse;font-size:13px">${days.map(d => windowRow(site, d)).join("")}</table>`).join("");
-        const intro = n ? `<strong>${n} dive window${n > 1 ? "s" : ""}</strong> in the next 7 days on your dive days:` : "No dive windows that meet your settings in the next 7 days. Here's the week anyway:";
-        mail = {
-          subject: n ? `Dive outlook: ${n} good window${n > 1 ? "s" : ""} this week` : "Dive outlook: no good windows this week",
-          html: emailHTML({ intro, sections: good, downgrades, outlook: outlookAll }),
-          text: emailText({ introText: intro.replace(/<[^>]+>/g, ""), sections: n ? good : perSite, downgrades })
-        };
-      } else if (count(dailyList) || (row.daily && downgrades.length)) {
-        const first = dailyList[0];
-        const firstDay = first && first.days.slice().sort((a, b) => a.date.localeCompare(b.date))[0];
-        const more = count(dailyList) - 1;
-        const subject = firstDay
-          ? `${firstDay.level} dive window: ${dayLabel(firstDay.date)}, ${shortName(first.site)} ${hourLabel(firstDay.window.start)}${more > 0 ? ` (+${more} more)` : ""}`
-          : `Dive update: ${dayLabel(downgrades[0].d.date)} at ${shortName(downgrades[0].site)} no longer looks good`;
-        const intro = count(dailyList)
-          ? `${row.only_new ? "New dive window" : "Dive window"}${count(dailyList) > 1 ? "s" : ""} in the next 7 days:`
-          : "A day you were told about no longer looks good:";
-        mail = { subject, html: emailHTML({ intro, sections: dailyList, downgrades }), text: emailText({ introText: intro, sections: dailyList, downgrades }) };
-      }
-
-      if (mail) {
-        if (dry) log(`\n--- To: ${row.email}\nSubject: ${mail.subject}\n${mail.text}\n`);
-        else { await send({ to: row.email, ...mail }); log(`${row.email}: sent "${mail.subject}"`); }
-        sent++;
-      } else log(`${row.email}: nothing new`);
-
-      // Remember what they've been told (only when we actually emailed them about it).
-      if (mail) {
-        for (const { site, days } of (weeklyDue ? good : dailyList)) for (const d of days) notified[`${site.id}|${d.date}`] = d.level;
-        for (const { site, d } of downgrades) notified[`${site.id}|${d.date}`] = "dropped";
-      }
-      for (const k of Object.keys(notified)) if (k.split("|")[1] < today) delete notified[k];
-      if (!dry) await db(`forecast_alerts?user_id=eq.${row.user_id}`, {
-        method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ notified, last_run_on: today })
-      });
-    } catch (err) {
-      failed++;
-      log(`${row.email}: ${err.message}`);
-    }
+  const notified = Object.fromEntries(Object.entries(told).filter(([key]) => key.split("|")[1] >= today));
+  if (mail) {
+    for (const { spot, days } of sections) for (const day of days) notified[`${spot.id}|${day.date}`] = day.level;
+    for (const { spot, day } of dropped) notified[`${spot.id}|${day.date}`] = DROPPED;
   }
-  log(`Done: ${sent} email(s)${dry ? " drafted" : " sent"}, ${failed} failed.`);
-  return { lines, sent, failed };
+  return { mail, notified };
 }

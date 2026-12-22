@@ -56,7 +56,7 @@ Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks
 4. **Schedule.** Re-run `supabase/schema.sql` in the SQL Editor. Section 11 makes the settings table and section 12 schedules the nightly call.
 5. **Test.** On the function's page, open **Test**, choose the **service role / secret** key, and send the body `{"dry_run": true, "force": true}` to see the emails it would send, or `{"force": true, "only_email": "you@example.com"}` to get a real one.
 
-To change the function's code, edit `scripts/alerts/` or `js/forecast.js`, run `npm install && npm run build:alerts`, and paste the new `index.ts` again.
+To change the function's code, edit `scripts/alerts/` or the rules in `js/core/`, run `npm install && npm run build:alerts`, and paste the new `index.ts` again.
 
 ## Giving people access
 - **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
@@ -88,21 +88,31 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 [{ "name": "Example wreck", "lat": 26.30000, "lon": -80.05000, "depthFt": 170, "notes": "Freighter, sank 1987" }]
 ```
 
-## Files
+## Code
+Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHub Pages serves the repo as it is, so a change to a file in `js/` or `css/` is live once it's on `main`.
+
 - `index.html`, `css/style.css`: the page
-- `js/app.js`: UI wiring
-- `js/data.js`: NOAA, Open-Meteo and NWS feeds, plus the conditions rating
-- `js/forecast.js`: 7-day dive windows (shared by the page and the email job)
+- `js/app.js`: starts everything and handles links from emails
+- `js/trip.js`: the dive being planned (entry, stops, names). `js/trip-actions.js` is the only place that changes it
+- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `sites.js` (dive sites; edit freely)
+- `js/services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`, `store.js` (Supabase accounts and plans, or this browser in demo mode)
+- `js/map/`: the Leaflet map, markers, route line and Measure
+- `js/ui/`: one file per panel or dialog
+- `js/lib/`: small shared helpers
+- `js/vendor/`: open source libraries, bundled into the repo so the site doesn't depend on a CDN: [Leaflet](https://leafletjs.com) (map), [lit-html](https://lit.dev) (screens), [SortableJS](https://sortablejs.github.io/Sortable/) (dragging stops) and [supabase-js](https://github.com/supabase/supabase-js) (accounts)
 - `scripts/alerts/`: nightly email alerts, built into `supabase/functions/dive-alerts/index.ts`
-- `js/planner.js`: DPV, gas and no-deco math (pure functions)
-- `js/layers.js`: reef map, wreck, bathymetry and basemap layers plus depth/habitat lookups
-- `js/route.js`, `js/geo.js`: waypoint legs, headings and times
-- `js/parking.js`: OpenStreetMap parking and Google Maps links
-- `js/suggest.js`: dive suggestions and the free-text request parser
-- `js/login-scene.js`: login background and diver animation
-- `js/sites.js`: dive sites (approximate coordinates; edit freely)
-- `js/store.js`: Supabase auth and saved plans, with a localStorage fallback
+- `scripts/build_*.py`: rebuild the files in `data/`
 - `supabase/schema.sql`: database setup
+
+Panels don't call each other. An action changes the trip and announces it (`js/lib/events.js`), and each panel redraws itself.
+
+For development, run `npm install` once, then:
+- `npx serve` (or any static server) to open the site locally
+- `npm test` for the gas, route, dive-window and alert rules
+- `npm run lint` and `npm run format`
+- `npm run preloads` after adding, moving or removing a file in `js/`
+- `npm run build:vendor` after changing a library version in `package.json`
+- `npm run build:alerts` after changing the email alerts
 
 ## Disclaimer
 For planning only. Forecast models, especially ocean current, can be wrong near shore. Dive within your training, follow your computer, fly a dive flag and check conditions on site.
