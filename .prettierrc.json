@@ -1,0 +1,7 @@
+{
+  "printWidth": 120,
+  "arrowParens": "avoid",
+  "trailingComma": "none",
+  "htmlWhitespaceSensitivity": "ignore",
+  "embeddedLanguageFormatting": "off"
+}

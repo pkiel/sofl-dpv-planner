@@ -1,0 +1,6 @@
+js/vendor/
+supabase/
+data/
+index.html
+package-lock.json
+*.md

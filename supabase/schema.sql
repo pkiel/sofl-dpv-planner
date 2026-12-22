@@ -274,7 +274,7 @@ create table if not exists public.forecast_alerts (
   user_id        uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   enabled        boolean not null default true,
   email          text not null check (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
-  sites          text[] not null default '{}',              -- site ids from js/sites.js
+  sites          text[] not null default '{}',              -- site ids from js/core/sites.js
   plan_ids       uuid[] not null default '{}',              -- saved dive plans to watch (own or shared with them)
   min_level      text not null default 'Good' check (min_level in ('Good', 'Fair')),
   earliest_hour  int  not null default 7  check (earliest_hour between 0 and 23),

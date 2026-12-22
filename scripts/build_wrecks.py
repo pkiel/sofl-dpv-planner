@@ -1,115 +1,131 @@
-"""Builds data/wrecks.json: every charted or recorded wreck off Southeast Florida that is not
-already in FWC's artificial reef list (which the site loads live).
+"""Builds data/wrecks.json: every charted or recorded wreck off Southeast Florida that is not already in
+FWC's artificial reef list (which the site loads live).
 
 Sources
-  - NOAA Electronic Navigational Charts (ENC Direct), wreck points at every chart scale.
-    Official and current, but most charted wrecks have no name.
+  - data/wrecks_extra.json: hand-entered wrecks (name, lat, lon, depthFt, notes). Edit freely.
   - NOAA AWOIS (Automated Wreck and Obstruction Information System), named historic wrecks.
     NOAA retired AWOIS and its live service is offline, so this reads a public ArcGIS copy.
-  - data/wrecks_extra.json: hand-entered wrecks (name, lat, lon, depth_ft, notes). Edit freely.
+  - NOAA Electronic Navigational Charts (ENC Direct), wreck points at every chart scale.
+    Official and current, but most charted wrecks have no name.
 
 Run:  python3 scripts/build_wrecks.py
 """
-import json, math, os, urllib.parse, urllib.request
+import json
+import math
+from datetime import date
 
-BBOX = (-80.35, 25.3, -79.85, 27.35)  # lon/lat: Miami-Dade through Martin County
-ENC = "https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect/{svc}/MapServer"
-ENC_SERVICES = ["enc_general", "enc_coastal", "enc_approach", "enc_harbour", "enc_berthing"]
-AWOIS = "https://services1.arcgis.com/B4MnusZHL3vmqU3t/arcgis/rest/services/Vulnerability_shipwrecks_v2_WFL1/FeatureServer/0"
-FWC = "https://gis.myfwc.com/mapping/rest/services/Open_Data/Artificial_Reef_Locations_in_Florida/MapServer/12"
-CATWRK = {1: "Non-dangerous wreck", 2: "Dangerous wreck", 3: "Distributed remains of wreck", 4: "Wreck showing mast", 5: "Wreck showing hull"}
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "data", "wrecks.json")
-EXTRA = os.path.join(HERE, "..", "data", "wrecks_extra.json")
+from common import DATA, features, get_json, squeeze, to_float, write_json
+
+ENC = "https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect"
+ENC_SCALES = ["enc_general", "enc_coastal", "enc_approach", "enc_harbour", "enc_berthing"]
+AWOIS = (
+    "https://services1.arcgis.com/B4MnusZHL3vmqU3t/arcgis/rest/services"
+    "/Vulnerability_shipwrecks_v2_WFL1/FeatureServer/0"
+)
+FWC = (
+    "https://gis.myfwc.com/mapping/rest/services/Open_Data"
+    "/Artificial_Reef_Locations_in_Florida/MapServer/12"
+)
+IN_AREA = {
+    "geometry": "-80.35,25.3,-79.85,27.35",  # Miami-Dade through Martin County
+    "geometryType": "esriGeometryEnvelope",
+    "inSR": 4326,
+    "outSR": 4326,
+}
+CATEGORIES = {
+    1: "Non-dangerous wreck",
+    2: "Dangerous wreck",
+    3: "Distributed remains of wreck",
+    4: "Wreck showing mast",
+    5: "Wreck showing hull",
+}
+UNNAMED = "Wreck"
+SAME_AS_REEF_M = 60
+SAME_WRECK_M = 150
+FT_PER_M = 3.28084
 
 
-def get(url, **params):
-    q = urllib.parse.urlencode({**params, "f": "json"})
-    with urllib.request.urlopen(f"{url}?{q}", timeout=60) as r:
-        j = json.load(r)
-    if "error" in j:
-        raise RuntimeError(f"{url}: {j['error']}")
-    return j
+def distance_m(a, b):
+    lon_scale = math.cos(math.radians(a[0]))
+    return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * lon_scale)
 
 
-def dist_m(a, b):
-    k = math.cos(math.radians(a[0]))
-    return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * k)
+# ---------- Sources ----------
+def hand_entered():
+    path = DATA / "wrecks_extra.json"
+    rows = json.loads(path.read_text()) if path.exists() else []
+    return [{"source": "Hand-entered", **row} for row in reversed(rows)]
 
 
-def env():
-    return dict(geometry=",".join(map(str, BBOX)), geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326)
+def awois_wrecks():
+    fields = "VESSLTERMS,YEARSUNK,HISTORY,LATDEC,LONDEC"
+    for feature in features(AWOIS, outFields=fields, returnGeometry="false", **IN_AREA):
+        a = feature["attributes"]
+        lat, lon = to_float(a["LATDEC"]), to_float(a["LONDEC"])
+        if lat is None or lon is None:
+            continue
+        name = (a["VESSLTERMS"] or "").strip().title()
+        yield {
+            "name": UNNAMED if name in ("", "Unknown") else name,
+            "lat": round(lat, 6),
+            "lon": round(lon, 6),
+            "depthFt": None,  # AWOIS depth units vary by record; the site looks up the depth instead
+            "yearSunk": str(a["YEARSUNK"] or "").strip() or None,
+            "notes": squeeze(a["HISTORY"])[:400],
+            "source": "NOAA AWOIS",
+        }
+
+
+def charted_wrecks():
+    fields = "OBJNAM,CATWRK,VALSOU,INFORM"
+    for scale in ENC_SCALES:
+        service = f"{ENC}/{scale}/MapServer"
+        for layer in get_json(f"{service}/layers")["layers"]:
+            if not layer["name"].endswith("Wreck_point"):
+                continue
+            for feature in features(f"{service}/{layer['id']}", outFields=fields, returnGeometry="true", **IN_AREA):
+                a, point = feature["attributes"], feature["geometry"]
+                depth_m = to_float(a.get("VALSOU"))
+                yield {
+                    "name": (a.get("OBJNAM") or "").strip() or UNNAMED,
+                    "lat": round(point["y"], 6),
+                    "lon": round(point["x"], 6),
+                    "depthFt": round(depth_m * FT_PER_M) if depth_m and depth_m > 0 else None,
+                    "category": CATEGORIES.get(to_float(a.get("CATWRK"))),
+                    "notes": squeeze(a.get("INFORM"))[:300],
+                    "source": "NOAA nautical chart",
+                }
+
+
+def artificial_reefs():
+    rows = features(FWC, where="Coast='Atlantic'", outFields="Lat_DD,Long_DD", returnGeometry="false")
+    return [(r["attributes"]["Lat_DD"], r["attributes"]["Long_DD"]) for r in rows if r["attributes"]["Lat_DD"]]
+
+
+# ---------- Merging ----------
+def merge(wrecks, reefs):
+    """Drops wrecks sitting on a reef the site already shows, and folds repeats into the first record."""
+    kept = []
+    for wreck in wrecks:
+        here = (wreck["lat"], wreck["lon"])
+        if any(distance_m(here, reef) < SAME_AS_REEF_M for reef in reefs):
+            continue
+        same = next((k for k in kept if distance_m(here, (k["lat"], k["lon"])) < SAME_WRECK_M), None)
+        if not same:
+            kept.append(wreck)
+            continue
+        if same["name"] == UNNAMED:
+            same["name"] = wreck["name"]
+        same["depthFt"] = same.get("depthFt") or wreck.get("depthFt")
+    return kept
 
 
 def main():
-    wrecks = []
-
-    # Named AWOIS wrecks first, so they win when positions overlap.
-    for f in get(AWOIS + "/query", outFields="VESSLTERMS,DEPTH,SOUNDING_T,YEARSUNK,HISTORY,LATDEC,LONDEC,GP_QUALITY", returnGeometry="false", **env())["features"]:
-        a = f["attributes"]
-        name = (a["VESSLTERMS"] or "").strip().title()
-        try:
-            lat, lon = float(a["LATDEC"]), float(a["LONDEC"])
-        except (TypeError, ValueError):
-            continue
-        try:
-            depth = float(a["DEPTH"])
-        except (TypeError, ValueError):
-            depth = None
-        wrecks.append({
-            "name": name if name and name.upper() not in ("UNKNOWN", "WRECK") else "Wreck",
-            "lat": round(lat, 6), "lon": round(lon, 6),
-            "depthFt": None,  # AWOIS depth units vary by record; the site looks depth up from NOAA bathymetry instead
-            "yearSunk": (str(a["YEARSUNK"] or "").strip() or None),
-            "notes": " ".join((a["HISTORY"] or "").split())[:400],
-            "source": "NOAA AWOIS"
-        })
-
-    for row in json.load(open(EXTRA)) if os.path.exists(EXTRA) else []:
-        wrecks.insert(0, {**row, "source": row.get("source", "Hand-entered")})
-
-    # Charted wrecks from every ENC scale band.
-    for svc in ENC_SERVICES:
-        base = ENC.format(svc=svc)
-        layers = [l["id"] for l in get(base + "/layers")["layers"] if l["name"].endswith("Wreck_point")]
-        for lid in layers:
-            for f in get(f"{base}/{lid}/query", outFields="OBJNAM,CATWRK,VALSOU,WATLEV,INFORM,SORDAT", returnGeometry="true", **env())["features"]:
-                a, g = f["attributes"], f["geometry"]
-                cat = CATWRK.get(int(a["CATWRK"])) if str(a.get("CATWRK") or "").strip().isdigit() else None
-                try:
-                    val = float(a.get("VALSOU"))
-                except (TypeError, ValueError):
-                    val = None
-                wrecks.append({
-                    "name": (a.get("OBJNAM") or "").strip() or "Wreck",
-                    "lat": round(g["y"], 6), "lon": round(g["x"], 6),
-                    "depthFt": round(val * 3.28084) if val and val > 0 else None,
-                    "category": cat, "notes": " ".join((a.get("INFORM") or "").split())[:300],
-                    "source": "NOAA nautical chart"
-                })
-
-    # FWC artificial reefs are loaded live by the site; skip anything sitting on one.
-    fwc = [(f["attributes"]["Lat_DD"], f["attributes"]["Long_DD"]) for f in get(
-        FWC + "/query", where="Coast='Atlantic'", outFields="Lat_DD,Long_DD", returnGeometry="false", resultRecordCount=5000)["features"]
-        if f["attributes"]["Lat_DD"]]
-
-    kept = []
-    for w in wrecks:
-        p = (w["lat"], w["lon"])
-        if any(dist_m(p, q) < 60 for q in fwc):
-            continue
-        dup = next((k for k in kept if dist_m(p, (k["lat"], k["lon"])) < 150), None)
-        if dup:
-            if dup["name"] in ("Wreck",) and w["name"] not in ("Wreck",):
-                dup["name"] = w["name"]
-            dup["depthFt"] = dup["depthFt"] or w["depthFt"]
-            continue
-        kept.append(w)
-
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    json.dump({"generated": __import__("datetime").date.today().isoformat(), "wrecks": kept}, open(OUT, "w"), indent=0)
-    named = sum(1 for k in kept if k["name"] not in ("Wreck",))
-    print(f"{len(kept)} wrecks written ({named} named) to {OUT}")
+    # Best names first, so they win where positions overlap.
+    wrecks = merge([*hand_entered(), *awois_wrecks(), *charted_wrecks()], artificial_reefs())
+    write_json("wrecks.json", {"generated": date.today().isoformat(), "wrecks": wrecks}, indent=0)
+    named = sum(wreck["name"] != UNNAMED for wreck in wrecks)
+    print(f"{len(wrecks)} wrecks written ({named} named)")
 
 
 if __name__ == "__main__":
