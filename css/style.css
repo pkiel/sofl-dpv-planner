@@ -1627,6 +1627,16 @@ li.ret .leg-n {
 .sheet-bar .spacer {
   flex: 1;
 }
+.sheet-map {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.sheet-map select {
+  width: auto;
+}
 .sheet {
   max-width: 8.5in;
   margin: 1.2rem auto 3rem;
@@ -1730,6 +1740,53 @@ li.ret .leg-n {
   stroke: #0f172a;
   stroke-width: 2;
 }
+/* Light edges on the route and pins, dark edges on the labels: readable on dark water and pale sand */
+.sketch.on-map polyline {
+  stroke: #0891b2;
+  stroke-width: 2.6;
+}
+.sketch.on-map polyline.casing {
+  stroke: #fff;
+  stroke-width: 5;
+}
+.sketch.on-map circle {
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+.sketch.on-map .north path,
+.sketch.on-map .north text,
+.sketch.on-map .scale text {
+  fill: #fff;
+  stroke: #0f172a;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.sketch.on-map .scale line {
+  stroke: #fff;
+  outline: 1.2px solid #0f172a;
+}
+.sketch-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.7rem;
+  margin-top: 0.25rem;
+  font-size: 9.5px;
+}
+.sketch-key i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.25rem;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.sketch-credit {
+  margin-top: 0.2rem;
+  font-size: 8.5px;
+  color: var(--muted);
+}
 .sheet-table {
   width: 100%;
   border-collapse: collapse;
@@ -1779,6 +1836,20 @@ li.ret .leg-n {
   padding-top: 0.5rem;
 }
 @media (max-width: 720px) {
+  /* The map picker gets its own row under the buttons */
+  .sheet-bar {
+    flex-wrap: wrap;
+  }
+  .sheet-map {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .sheet-map select {
+    flex: 1;
+  }
+  #sheet-map-msg {
+    order: 2;
+  }
   .sheet {
     padding: 1rem;
     margin: 0;

@@ -22,6 +22,7 @@
   <link rel="modulepreload" href="js/core/route.js">
   <link rel="modulepreload" href="js/core/search.js">
   <link rel="modulepreload" href="js/core/sites.js">
+  <link rel="modulepreload" href="js/core/sketch-frame.js">
   <link rel="modulepreload" href="js/core/suggest.js">
   <link rel="modulepreload" href="js/core/tanks.js">
   <link rel="modulepreload" href="js/forecast.js">
@@ -40,6 +41,7 @@
   <link rel="modulepreload" href="js/places.js">
   <link rel="modulepreload" href="js/services/geocode.js">
   <link rel="modulepreload" href="js/services/gis.js">
+  <link rel="modulepreload" href="js/services/map-image.js">
   <link rel="modulepreload" href="js/services/parking.js">
   <link rel="modulepreload" href="js/services/store.js">
   <link rel="modulepreload" href="js/services/weather.js">
@@ -429,6 +431,15 @@
       <button id="sheet-close" class="btn ghost small">Close</button>
       <a id="sheet-open-app" class="btn ghost small hidden" href="./">Open the planner</a>
       <span class="spacer"></span>
+      <span id="sheet-map-msg" class="msg" role="status"></span>
+      <label id="sheet-map-field" class="sheet-map">Map
+        <select id="sheet-map">
+          <option value="">Plain</option>
+          <option value="satellite">Satellite</option>
+          <option value="bathymetry">Bathymetry</option>
+          <option value="reef">FWC reef map</option>
+        </select>
+      </label>
       <button id="sheet-copy" class="btn ghost small hidden">Save to my plans</button>
       <button id="sheet-print" class="btn small">Print or save as PDF</button>
     </div>

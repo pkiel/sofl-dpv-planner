@@ -1,6 +1,6 @@
 // The Leaflet map: basemaps, overlays and the helpers that move the view.
 import * as L from "../vendor/leaflet.js";
-import { SERVICES } from "../services/gis.js";
+import { arcgisImageUrl, SERVICES } from "../services/gis.js";
 import { coveredBySheet } from "../ui/bottom-sheet.js";
 
 // The map opens on the whole region, Stuart and Jupiter down to Key Largo.
@@ -16,25 +16,15 @@ export const layers = { places: L.layerGroup(), corals: L.layerGroup(), parking:
 /** Tiles drawn on request by an ArcGIS MapServer or ImageServer. */
 const ArcGISTiles = L.TileLayer.extend({
   initialize(service, params, options) {
-    const isImage = service.endsWith("ImageServer");
-    this._endpoint = `${service}/${isImage ? "exportImage" : "export"}`;
-    this._params = { format: isImage ? "png" : "png32", ...params };
+    this._service = service;
+    this._params = params;
     L.TileLayer.prototype.initialize.call(this, "", options);
   },
   getTileUrl(coords) {
     const bounds = this._tileCoordsToBounds(coords);
     const { x: west, y: south } = L.CRS.EPSG3857.project(bounds.getSouthWest());
     const { x: east, y: north } = L.CRS.EPSG3857.project(bounds.getNorthEast());
-    const query = new URLSearchParams({
-      bbox: [west, south, east, north].join(),
-      bboxSR: 3857,
-      imageSR: 3857,
-      size: "256,256",
-      f: "image",
-      transparent: "true",
-      ...this._params
-    });
-    return `${this._endpoint}?${query}`;
+    return arcgisImageUrl(this._service, [west, south, east, north], [256, 256], this._params);
   }
 });
 
@@ -44,10 +34,10 @@ function basemaps() {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors"
     }),
-    Satellite: L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }
-    ),
+    Satellite: L.tileLayer(SERVICES.satelliteTiles, {
+      maxZoom: 19,
+      attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics"
+    }),
     Bathymetry: bathymetry()
   };
 }

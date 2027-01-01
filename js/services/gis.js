@@ -9,6 +9,7 @@ const ENC = "https://gis.charttools.noaa.gov/arcgis/rest/services/encdirect"; //
 const NOWCOAST = "https://nowcoast.noaa.gov/geoserver";
 
 export const SERVICES = {
+  satelliteTiles: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   // FWC Unified Florida Reef Tract Map (benthic habitat)
   reefMap: `${FWC}/hosting/rest/services/Projects_FWC/UnifiedReefMapProject_v2_2/MapServer`,
   reefHabitatLayer: 7,
@@ -24,6 +25,23 @@ export const SERVICES = {
   blueTopoTiles: `${NOWCOAST}/gwc/service/wmts/rest/bluetopo:hillshade/nbs_hillshade/EPSG:3857/EPSG:3857:{z}/{y}/{x}?format=image/png8`,
   blueTopoWms: `${NOWCOAST}/ows`
 };
+
+/** URL of a picture drawn by an ArcGIS MapServer or ImageServer. box is [west, south, east, north] in Web Mercator. */
+export function arcgisImageUrl(service, box, size, params = {}) {
+  const isImage = service.endsWith("ImageServer");
+  const query = new URLSearchParams({
+    bbox: box.join(),
+    bboxSR: 3857,
+    imageSR: 3857,
+    size: size.join(),
+    f: "image",
+    transparent: "true",
+    format: isImage ? "png" : "png32",
+    ...params
+  });
+  return `${service}/${isImage ? "exportImage" : "export"}?${query}`;
+}
+
 const LAYERS = {
   habitat: `${SERVICES.reefMap}/${SERVICES.reefHabitatLayer}`,
   artificialReefs: `${FWC}/mapping/rest/services/Open_Data/Artificial_Reef_Locations_in_Florida/MapServer/12`,
@@ -192,6 +210,21 @@ export async function habitatsAlong(points) {
   );
   return rows.map(r => r.FIRST_ClassLv1).filter(type => type && !["Land", "Not Classified"].includes(type));
 }
+
+// FWC's own map colors.
+export const HABITAT_COLORS = {
+  "Individual or Aggregated Patch Reef": "#eb2100",
+  "Aggregate Reef": "#db8256",
+  Pavement: "#ad8a45",
+  "Reef Rubble": "#ffb999",
+  "Scattered Coral/Rock": "#ebb93d",
+  Ridge: "#b5b500",
+  "Seagrass (Continuous)": "#619900",
+  "Seagrass (Discontinuous)": "#99cc33",
+  "Unconsolidated Sediment": "#ffebd1",
+  Artificial: "#9c9c9c",
+  "Dredged/Excavated": "#686868"
+};
 
 // ---------- Artificial reefs and wrecks ----------
 const loadArtificialReefs = () =>

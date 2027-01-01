@@ -16,13 +16,14 @@ const CURRENT_MODES = {
 };
 const RETURN_MODES = { retrace: "retrace the route", direct: "straight back to the start", none: "one way" };
 
-export function planSheet(plan, { url = "" } = {}) {
+/** `background` is a picture from mapImage() to draw the route on; without one the sketch is bare. */
+export function planSheet(plan, { url = "", background = null } = {}) {
   const dive = readPlan(plan);
   return html`
     <article class="sheet">
       ${header(plan, dive)}
       <div class="sheet-kpis">${keyNumbers(plan, dive).map(([label, value]) => html`<div><span>${label}</span><b>${value}</b></div>`)}</div>
-      ${dive.legs ? routeSection(dive) : nothing}
+      ${dive.legs ? routeSection(dive, background) : nothing}
       <div class="sheet-cols">
         <section><h2>Gas and battery</h2>${tankTable(dive)}${facts(gasFacts(dive))}</section>
         <section><h2>Diver</h2>${facts(diverFacts(dive.diver))}</section>
@@ -97,7 +98,7 @@ function keyNumbers({ results }, { inputs, legs, depthFt, drift, needs }) {
 }
 
 // ---------- Route ----------
-function routeSection({ points, stops, legs, startName, nameOf, speedFtMin, returnMode }) {
+function routeSection({ points, stops, legs, startName, nameOf, speedFtMin, returnMode }, background) {
   const legRow = (leg, i) => {
     const stop = points.indexOf(leg.to);
     const label = stop > 0 ? `${stop}. ${nameOf(leg.to) || `Stop ${stop}`}` : startName;
@@ -114,13 +115,30 @@ function routeSection({ points, stops, legs, startName, nameOf, speedFtMin, retu
   };
   return html`
     <section class="sheet-route">
-      ${routeSketch(points, legs.path)}
+      <div>
+        ${routeSketch(points, legs.path, background)}
+        ${background ? mapCaption(background) : nothing}
+      </div>
       <table class="sheet-table legs">
         <thead><tr><th>Leg</th><th>Heading (mag)</th><th>Dist</th><th>Min</th><th>Clock</th><th>To</th></tr></thead>
         <tbody>${legs.legs.map(legRow)}</tbody>
       </table>
     </section>
     <p class="small muted">Scoot speed ${fmt(speedFtMin)} ft/min, no current. Return: ${RETURN_MODES[returnMode] || returnMode}. Headings are magnetic.</p>`;
+}
+
+/** What the colors mean, for maps that have a key, and who made the map. */
+function mapCaption({ key, credit }) {
+  return html`
+    ${
+      key
+        ? html`<div class="sketch-key">
+            ${key.map(([label, color]) => html`<span><i style="background:${color}"></i>${label}</span>`)}
+            <span>${key.length ? "No color: not mapped" : "FWC has not mapped the reef here"}</span>
+          </div>`
+        : nothing
+    }
+    <div class="sketch-credit">${credit}</div>`;
 }
 
 // ---------- Facts ----------
