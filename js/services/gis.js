@@ -195,16 +195,17 @@ export async function habitatsAlong(points) {
 
 // ---------- Artificial reefs and wrecks ----------
 const loadArtificialReefs = () =>
-  cached("dpv_artificial_reefs_v1", async () => {
+  cached("dpv_artificial_reefs_v2", async () => {
     const rows = await queryRows(LAYERS.artificialReefs, {
       where: "Coast='Atlantic' AND County IN ('Martin','Palm Beach','Broward','Miami-Dade')",
-      outFields: "OBJECTID,Name,Description,Depth,Relief,MatCat,MatDescrip,DeployDate,County,Lat_DD,Long_DD",
+      outFields: "OBJECTID,DeployID,Name,Description,Depth,Relief,MatCat,MatDescrip,DeployDate,County,Lat_DD,Long_DD",
       resultRecordCount: "2000"
     });
     return rows
       .filter(r => r.Lat_DD && r.Long_DD)
       .map(r => ({
         id: r.OBJECTID,
+        deployId: r.DeployID,
         name: (r.Name || "Unnamed reef").trim(),
         description: r.Description || "",
         depthFt: r.Depth,
@@ -233,6 +234,23 @@ async function loadChartedWrecks() {
   }));
 }
 
+/** Miami-Dade County's own catalog: reefs FWC leaves out, and corrected positions for some it has. */
+const loadCountyCatalog = () => getJSON(new URL("../../data/miami_dade_reefs.json", import.meta.url));
+
+/** FWC's reefs with the county's corrections applied, plus the county's extra reefs. */
+export function mergeCountyCatalog(stateReefs, { source, corrections, reefs }) {
+  const corrected = new Map(corrections.map(c => [c.deployId, c]));
+  return [
+    ...stateReefs.map(reef => {
+      const fix = corrected.get(reef.deployId);
+      if (!fix) return reef;
+      const { lat, lon, depthFt } = fix;
+      return { ...reef, lat, lon, depthFt, source: `FWC artificial reefs, position from ${source}` };
+    }),
+    ...reefs.map(reef => ({ ...reef, source, county: "Miami-Dade", material: "" }))
+  ];
+}
+
 /** Resolves each loader, logging failures and using an empty list in their place. */
 async function loadAll(loaders) {
   const results = await Promise.allSettled(loaders.map(load => load()));
@@ -244,7 +262,8 @@ async function loadAll(loaders) {
 
 /** Every known wreck and artificial reef; `kind` tells them apart. */
 export async function loadReefs() {
-  const reefs = (await loadAll([loadArtificialReefs, loadChartedWrecks])).flat();
+  const [state, county, charted] = await loadAll([loadArtificialReefs, loadCountyCatalog, loadChartedWrecks]);
+  const reefs = [...(county.reefs ? mergeCountyCatalog(state, county) : state), ...charted];
   return reefs.map(r => ({ ...r, kind: /vessel/i.test(r.type) ? "wreck" : "artificial" }));
 }
 
