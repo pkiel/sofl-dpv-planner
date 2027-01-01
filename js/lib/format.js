@@ -4,7 +4,11 @@ export const fmt = (value, decimals = 0) =>
 
 export const yards = (feet, decimals = 0) => fmt(feet / 3, decimals);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-export const gasName = o2Pct => (+o2Pct === 21 ? "Air" : `EAN${o2Pct}`);
+/** "Air", "EAN32", "Oxygen", or "21/35" for trimix. */
+export const gasName = (o2Pct, hePct = 0) => {
+  if (+hePct) return `${o2Pct}/${hePct}`;
+  return { 21: "Air", 100: "Oxygen" }[o2Pct] || `EAN${o2Pct}`;
+};
 /** 7 -> "007°" */
 export const heading = deg => `${String(Math.round(deg) % 360).padStart(3, "0")}°`;
 

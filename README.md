@@ -4,7 +4,7 @@ A free, static web app for planning scooter (DPV) beach dives in South Florida.
 
 - **Conditions:** live NOAA tide predictions, Open-Meteo wind, seas, swell, water temperature and ocean current, NWS alerts, and a Good / Fair / Poor call for your entry time.
 - **Dive plan:** shows what your route (or a planned distance out) needs in gas, battery and bailout, against what you carry. It doesn't cap the dive at a turn point and doesn't plan deco. It also shows how long a kick home would take if the scooter dies at the farthest point.
-- **Gear and gas:** pick a common US cylinder (AL40, AL80, LP85, HP100, doubles such as 2x AL80 or 2x LP85) or enter a custom one. The reserve is min gas sized for the farthest point from shore: after a minute of problem solving at max depth you climb to 33 ft (2 ATA) and a buddy tows you to shore there at 100 ft/min while two divers breathe your gas at a stressed SAC of 0.75 cu ft/min each. The slow climb to the surface happens on the way in, so it isn't added. Rebreather divers switch the rig to CCR and the cylinder becomes bailout: bail out at max depth at the farthest point, climb to 33 ft (2 ATA), ride to shore.
+- **Gear and gas:** list every cylinder you carry as back gas, stage or deco. Pick a common US cylinder (AL40, AL80, LP85, HP100, doubles such as 2x AL40 or 2x LP85) or enter a custom one, and a nitrox or trimix from the list or your own (`32` or `18/45`). Max depth follows your deepest waypoint until you type your own. The reserve is min gas sized for the farthest point from shore: after a minute of problem solving at max depth you climb to 33 ft (2 ATA) and a buddy tows you to shore there at 100 ft/min while two divers breathe your gas at a stressed SAC of 0.75 cu ft/min each. The slow climb to the surface happens on the way in, so it isn't added. Rebreather divers switch the rig to CCR and the cylinder becomes bailout: bail out at max depth at the farthest point, climb to 33 ft (2 ATA), ride to shore. If you carry deco gas, min gas and bailout only go to the switch depth of the first one (MOD at 1.6 ppO2: 70 ft for EAN50, 20 ft for oxygen), and the ride home is on each diver's own deco gas.
 - **Accounts:** email and password logins through Supabase. Sign-up only works with an invite link you share, or you add people yourself. Visitors do not need a Claude account.
 - **Map and route:** satellite, street and bathymetry basemaps with the FWC Unified Florida Reef Tract Map (reef habitat), FWC artificial reefs and wrecks, NOAA bathymetry (NCEI DEM mosaic, BlueTopo and NOS surveys) and OpenStreetMap parking. Draw waypoints from your entry to get a dive card with magnetic headings, scoot times at 100 ft/min, depths, bottom type and wrecks near the route.
 - **Suggest a dive:** describe what you want to see (or tick boxes) and get beach sites and wrecks you can reach at your scoot speed. It's rule-based for now and built so an AI chat can be added later.
@@ -74,7 +74,7 @@ To change the function's code, edit `scripts/alerts/` or the rules in `js/core/`
 - **Share** (Saved tab) a plan with a buddy who has an account by their sign-in email. It shows up in their Saved tab under *Shared with me*. They can open it and save their own copy; they can't change yours.
 - **Share link** works for anyone, no account: `?share=<token>` shows a read-only plan sheet. Turn the link off from the same dialog.
 - **PDF**: every plan has a printable one-page sheet (route sketch, magnetic headings, gas and battery, gases, deco notes, blank notes lines). Use **Print or save as PDF**.
-- **My defaults** (Gear tab) saves your usual scooter speed, gear, cylinder, SAC, gases and gradient factors. They load every time you sign in.
+- **My defaults** (Gear tab) saves your usual scooter speed, gear, cylinders and gases, SAC and gradient factors. They load every time you sign in.
 
 ## Free tier limits worth knowing
 - Supabase pauses free projects after about a week with no activity. Log in to the dashboard and click Restore if that happens. Normal use of the site keeps it awake.
@@ -94,7 +94,7 @@ Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHu
 - `index.html`, `css/style.css`: the page
 - `js/app.js`: starts everything and handles links from emails
 - `js/trip.js`: the dive being planned (entry, stops, names). `js/trip-actions.js` is the only place that changes it
-- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `sites.js` (dive sites; edit freely)
+- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `tanks.js` (cylinders, mixes, MODs), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `sites.js` (dive sites; edit freely)
 - `js/services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`, `store.js` (Supabase accounts and plans, or this browser in demo mode)
 - `js/map/`: the Leaflet map, markers, route line and Measure
 - `js/ui/`: one file per panel or dialog

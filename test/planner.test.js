@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ascent, DEFAULT_PLAN, gaugeReading, manualShape, requirements, reserveAt } from "../js/core/planner.js";
+import {
+  ascent,
+  completePlan,
+  DEFAULT_PLAN,
+  gaugeReading,
+  manualShape,
+  requirements,
+  reserveAt
+} from "../js/core/planner.js";
+import { newTank, parseMix } from "../js/core/tanks.js";
 
 const near = (actual, expected, tolerance = 0.01) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not close to ${expected}`);
@@ -46,8 +55,65 @@ test("a current faster than the scooter is flagged", () => {
   assert.match(warnings[0].text, /may not make it back/);
 });
 
+const air80 = newTank("back", "al80", { o2: 21 });
+const ean50 = newTank("deco", "al40", { o2: 50 });
+const oxygen = newTank("deco", "al40", { o2: 100 });
+
 test("stages are breathed before back gas", () => {
-  const p = plan({ stageCount: 1 });
+  const p = plan({ tanks: [air80, newTank("stage", "al80", { o2: 21 })] });
   assert.equal(gaugeReading(p, 154.8), "stage at 3000 psi, back gas full");
   assert.equal(gaugeReading(p, 38.7), "stage used, back gas at 1500 psi");
+});
+
+test("with EAN50, min gas stops at 70 ft and each diver rides home on their own deco gas", () => {
+  const p = plan({ depthFt: 132, tanks: [air80, ean50] });
+  // Two divers: solve 1 min at 5 ATA, climb 132 to 70 ft at 30 ft/min.
+  const { cuft, deco } = reserveAt(p, 1000);
+  near(cuft, 1.5 * (5 + (62 / 30) * (101 / 33 + 1)));
+  assert.equal(deco.switchFt, 70);
+  // One diver: 4 ft at 30 ft/min, 66 to 33 ft at 10 ft/min, then 10 min at 2 ATA.
+  near(deco.needCuft, 0.75 * ((4 / 30) * (68 / 33 + 1) + 3.3 * 2.5 + 20));
+  near(deco.haveCuft, 40);
+});
+
+test("with only oxygen, min gas goes to 20 ft and the ride home is there", () => {
+  const p = plan({ depthFt: 66, tanks: [air80, oxygen] });
+  const reserve = reserveAt(p, 1000);
+  assert.equal(reserve.deco.switchFt, 20);
+  assert.equal(reserve.rideDepthFt, 20);
+  near(reserve.cuft, 1.5 * (3 + ascent(66, 20).ataMin));
+});
+
+test("the deepest deco gas sets the switch, and bailout follows it too", () => {
+  const p = plan({ depthFt: 132, tanks: [air80, oxygen, ean50] });
+  assert.equal(reserveAt(p, 0).deco.switchFt, 70);
+  near(reserveAt({ ...p, rig: "ccr" }, 0).cuft, reserveAt(p, 0).cuft / 2);
+});
+
+test("deco gas isn't counted as gas for the dive, and a short deco bottle is flagged", () => {
+  const { gas, warnings } = planned(plan({ depthFt: 60, plannedOutYd: 2000, tanks: [air80, ean50] }));
+  near(gas.haveCuft, 77.4);
+  assert.ok(warnings.some(w => w.text.startsWith("Deco gas:")));
+});
+
+test("custom mixes: O2 % for nitrox, O2/He for trimix", () => {
+  assert.deepEqual(parseMix("32"), { o2: 32, he: 0 });
+  assert.deepEqual(parseMix(" 18 / 45 "), { o2: 18, he: 45 });
+  for (const bad of ["", "18/", "60/60", "0", "abc"]) assert.equal(parseMix(bad), null);
+});
+
+test("plans saved before the tank list keep their cylinders, stages and deco gases", () => {
+  const old = { cylId: "d-lp85", cylCuft: 170, cylRatedPsi: 2640, startPsi: 2400, o2Pct: 32, stageCount: 1 };
+  const gases = [
+    { name: "Air", o2: 21, he: 0, cyl: "AL80", role: "Back gas" },
+    { name: "EAN50", o2: 50, he: 0, cyl: "al40", role: "Back gas" } // phones couldn't pick Deco
+  ];
+  assert.deepEqual(
+    completePlan(old, gases).tanks.map(t => [t.use, t.o2, t.cylId, t.startPsi]),
+    [
+      ["back", 32, "d-lp85", 2400],
+      ["stage", 32, "al80", 3000],
+      ["deco", 50, "al40", 3000]
+    ]
+  );
 });
