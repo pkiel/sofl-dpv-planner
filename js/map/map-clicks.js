@@ -1,13 +1,17 @@
-// What a tap on open water or land does: draw a stop, measure, or show depth and bottom type.
+// What a tap on open water or land does: draw a stop, measure, or show depth, bottom type and
+// coordinates. Coordinates typed in the search box get the same popup, on a pin.
 import { html, nothing, render } from "../lib/dom.js";
 import { canParkAt } from "../services/parking.js";
 import { depthAt, habitatAt } from "../services/gis.js";
 import { isBoatDrop } from "../trip.js";
 import { addStop, drawStop, setStart } from "../trip-actions.js";
+import { coordinatesLine } from "../ui/coordinates.js";
 import { isDrawing } from "../ui/toolbar.js";
 import { addParkingSpot } from "../ui/parking-panel.js";
-import { L, map } from "./map.js";
+import { L, map, openMarker } from "./map.js";
 import { measure } from "./measure.js";
+
+const PIN_COLOR = "#7c3aed";
 
 export function initMapClicks() {
   map.on("click", ({ latlng }) => {
@@ -18,11 +22,38 @@ export function initMapClicks() {
   });
 }
 
-async function describePoint(p) {
+function describePoint(p) {
+  const el = pointElement();
+  const popup = L.popup().setLatLng(p).setContent(el).openOn(map);
+  fillPointInfo(p, el, popup);
+}
+
+let pin = null; // marks the coordinates last searched for
+export function clearPin() {
+  pin?.remove();
+  pin = null;
+}
+
+/** Flies to searched coordinates, pins them and opens the same popup as a tap there. */
+export function pinPoint(p) {
+  clearPin();
+  const el = pointElement();
+  pin = L.circleMarker(p, { radius: 7, color: "#fff", weight: 2, fillColor: PIN_COLOR, fillOpacity: 1 })
+    .bindPopup(el)
+    .addTo(map);
+  openMarker(pin);
+  fillPointInfo(p, el, pin.getPopup());
+}
+
+function pointElement() {
   const el = document.createElement("div");
   el.className = "small";
-  render("Looking up depth and reef type…", el);
-  const popup = L.popup().setLatLng(p).setContent(el).openOn(map);
+  return el;
+}
+
+async function fillPointInfo(p, el, popup) {
+  render(html`Looking up depth and reef type…${coordinatesLine(p)}`, el);
+  popup.update();
 
   // Only offer "Park here" next to a road, lot or park (never in the water).
   const parking = isBoatDrop() ? Promise.resolve(false) : canParkAt(...p);
@@ -36,6 +67,7 @@ async function describePoint(p) {
 function pointInfo({ p, depth, habitat, canPark }) {
   const closeThen = action => () => {
     map.closePopup();
+    clearPin();
     action();
   };
   return html`
@@ -45,6 +77,7 @@ function pointInfo({ p, depth, habitat, canPark }) {
         : html`<strong>About ${Math.round(depth)} ft deep</strong><br><span class="muted">From NOAA chart soundings nearby</span>`
     }<br>
     ${habitat ? bottomInfo(habitat) : html`<span class="muted">No reef map data here</span>`}
+    ${coordinatesLine(p)}
     <div class="pop-actions">
       <button class="btn small" @click=${closeThen(() => addStop(p, habitat?.type))}>➕ Add to route</button>
       <button class="btn small ghost" @click=${closeThen(() => setStart(p, isBoatDrop() ? "Boat drop" : "Custom entry"))}>Start here</button>

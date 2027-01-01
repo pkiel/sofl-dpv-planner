@@ -15,6 +15,7 @@
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/controls.js">
   <link rel="modulepreload" href="js/core/conditions.js">
+  <link rel="modulepreload" href="js/core/coordinates.js">
   <link rel="modulepreload" href="js/core/dive-windows.js">
   <link rel="modulepreload" href="js/core/planner.js">
   <link rel="modulepreload" href="js/core/route.js">
@@ -48,6 +49,7 @@
   <link rel="modulepreload" href="js/ui/auth.js">
   <link rel="modulepreload" href="js/ui/bottom-sheet.js">
   <link rel="modulepreload" href="js/ui/conditions-panel.js">
+  <link rel="modulepreload" href="js/ui/coordinates.js">
   <link rel="modulepreload" href="js/ui/entry-suggestions.js">
   <link rel="modulepreload" href="js/ui/gear-panel.js">
   <link rel="modulepreload" href="js/ui/login-scene.js">
@@ -216,7 +218,7 @@
             <ol id="stops" class="stops"></ol>
             <div class="add-stop">
               <span class="dot add">+</span>
-              <input type="search" id="stop-search" placeholder="Add a stop: wreck, reef or coral name" autocomplete="off">
+              <input type="search" id="stop-search" placeholder="Add a stop: wreck, reef, coral or coordinates" autocomplete="off">
               <div id="stop-results" class="search-results hidden"></div>
             </div>
             <div id="entry-suggest"></div>
@@ -380,7 +382,7 @@
     <section class="mapzone">
       <div class="map-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="search" type="search" placeholder="Search wrecks, reefs, coral sites, beaches" autocomplete="off">
+        <input id="search" type="search" placeholder="Search wrecks, reefs, beaches or coordinates" autocomplete="off">
         <div id="search-results" class="search-results hidden"></div>
       </div>
       <div class="map-tools">

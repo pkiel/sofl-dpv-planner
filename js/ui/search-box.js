@@ -1,10 +1,12 @@
-// Search over beaches, wrecks, reefs and corals: the box on the map and "Add a stop" in the Route tab.
+// Search over beaches, wrecks, reefs, corals and typed coordinates: the box on the map and "Add a stop" in the Route tab.
+import { formatPoint, parseCoordinates } from "../core/coordinates.js";
 import { buildIndex, otherNames, searchIndex } from "../core/search.js";
 import { SITES } from "../core/sites.js";
 import { $, html, render, show } from "../lib/dom.js";
 import { on } from "../lib/events.js";
 import { fmt } from "../lib/format.js";
 import { latLon } from "../lib/geo.js";
+import { clearPin, pinPoint } from "../map/map-clicks.js";
 import { openMarker } from "../map/map.js";
 import { markerFor } from "../map/place-markers.js";
 import { placeKind, places } from "../places.js";
@@ -41,6 +43,13 @@ function indexPlaces() {
   index = buildIndex([...beaches, ...reefs, ...corals]);
 }
 
+/** What to list for the typed text: the point itself if it is coordinates, otherwise places by name. */
+function search(text) {
+  const p = parseCoordinates(text);
+  if (!p) return searchIndex(index, text);
+  return [{ name: formatPoint(p), kind: "Coordinates", p, show: () => pinPoint(p) }];
+}
+
 export function initSearch() {
   on("places", indexPlaces);
   indexPlaces();
@@ -48,6 +57,7 @@ export function initSearch() {
     setSheet("peek");
     item.show();
   });
+  $("#search").addEventListener("input", e => e.target.value || clearPin());
   const stopSearch = $("#stop-search");
   wireSearchBox(stopSearch, $("#stop-results"), item => {
     stopSearch.value = "";
@@ -88,7 +98,7 @@ function wireSearchBox(input, list, onPick) {
   };
 
   input.oninput = () => {
-    results = searchIndex(index, input.value);
+    results = search(input.value);
     highlight(0);
   };
   input.onkeydown = e => {

@@ -8,6 +8,7 @@ import { placeKind, places } from "../places.js";
 import { commonCoralName } from "../services/gis.js";
 import { hasRoute, isStop } from "../trip.js";
 import { addStop, selectSite } from "../trip-actions.js";
+import { coordinatesLine } from "../ui/coordinates.js";
 import { L, layers, map } from "./map.js";
 
 const COLORS = { wreck: "#6b7280", reef: "#dc2626", coral: "#16a34a", beach: "#0e7490" };
@@ -73,7 +74,7 @@ function popupContent(body, place) {
     addStop(latLon(place), place.name);
   };
   render(
-    html`${body}<div class="pop-actions"><button class="btn small" @click=${add}>➕ Add to route</button></div>`,
+    html`${body}${coordinatesLine(latLon(place))}<div class="pop-actions"><button class="btn small" @click=${add}>➕ Add to route</button></div>`,
     el
   );
   return el;
