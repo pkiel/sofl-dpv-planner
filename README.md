@@ -7,6 +7,8 @@ A free, static web app for planning scooter (DPV) beach dives in South Florida.
 - **Gear and gas:** list every cylinder you carry as back gas, stage or deco. Pick a common US cylinder (AL40, AL80, LP85, HP100, doubles such as 2x AL40 or 2x LP85) or enter a custom one, and a nitrox or trimix from the list or your own (`32` or `18/45`). Max depth follows your deepest waypoint until you type your own. The reserve is min gas sized for the farthest point from shore: a minute of problem solving at max depth and the climb to the surface, plus a buddy towing you to shore at 33 ft (2 ATA) and 100 ft/min, while two divers breathe your gas at a stressed SAC of 0.75 cu ft/min each. Time at depth and the climb (10 ft/min) are counted at the average of the two depths. Rebreather divers switch the rig to CCR and the cylinder becomes bailout: the same method for one diver. If you carry deco gas, min gas and bailout climb only to the switch depth of the first one (MOD at 1.6 ppO2: 70 ft for EAN50, 20 ft for oxygen) plus a minute to switch, and the ride home is on each diver's own deco gas.
 - **Accounts:** email and password logins through Supabase. Sign-up only works with an invite link you share, or you add people yourself. Visitors do not need a Claude account.
 - **Map and route:** satellite, street and bathymetry basemaps with the FWC Unified Florida Reef Tract Map (reef habitat), FWC artificial reefs and wrecks, NOAA bathymetry (NCEI DEM mosaic, BlueTopo and NOS surveys) and OpenStreetMap parking. Draw waypoints from your entry to get a dive card with magnetic headings, scoot times at 100 ft/min, depths, bottom type and wrecks near the route.
+- **Coordinates:** tap the map to see a point's coordinates with its depth and bottom type. Type coordinates in the search box (`25.7058 -80.07977`, `25 42.348N 80 04.786W` or degrees, minutes and seconds) to jump there and drop a pin.
+- **Save location:** tap any spot without a pin, choose Save location, and name it as a wreck, artificial reef, natural reef or coral site, with depth, relief, type, year and a description. Every member sees it on the map and in search. Only the person who saved it can edit or delete it.
 - **Suggest a dive:** describe what you want to see (or tick boxes) and get beach sites and wrecks you can reach at your scoot speed. It's rule-based for now and built so an AI chat can be added later.
 - **Getting there:** nearest public parking, Google Maps directions and Street View.
 - **Saved plans:** each user's plans, routes included, are private to them.
@@ -94,7 +96,7 @@ Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHu
 - `index.html`, `css/style.css`: the page
 - `js/app.js`: starts everything and handles links from emails
 - `js/trip.js`: the dive being planned (entry, stops, names). `js/trip-actions.js` is the only place that changes it
-- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `tanks.js` (cylinders, mixes, MODs), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `sites.js` (dive sites; edit freely)
+- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `tanks.js` (cylinders, mixes, MODs), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `coordinates.js`, `sites.js` (dive sites; edit freely)
 - `js/services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`, `store.js` (Supabase accounts and plans, or this browser in demo mode)
 - `js/map/`: the Leaflet map, markers, route line and Measure
 - `js/ui/`: one file per panel or dialog
@@ -128,4 +130,4 @@ is in `data/parking_city.json`, built by `python3 scripts/build_city_parking.py`
 no public API, so city GIS data is the source for metered zones.
 
 Crew parking spots: "Park here" saves to the `parking_spots` table (section 10 of `supabase/schema.sql`), visible to
-every member. The Google parking panel in Getting there uses the same Maps Embed key as Street View.
+every member. "Save location" saves to `saved_places` (section 13) the same way. The Google parking panel in Getting there uses the same Maps Embed key as Street View.

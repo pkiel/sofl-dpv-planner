@@ -15,7 +15,9 @@
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/controls.js">
   <link rel="modulepreload" href="js/core/conditions.js">
+  <link rel="modulepreload" href="js/core/coordinates.js">
   <link rel="modulepreload" href="js/core/dive-windows.js">
+  <link rel="modulepreload" href="js/core/place-kinds.js">
   <link rel="modulepreload" href="js/core/planner.js">
   <link rel="modulepreload" href="js/core/route.js">
   <link rel="modulepreload" href="js/core/search.js">
@@ -48,10 +50,12 @@
   <link rel="modulepreload" href="js/ui/auth.js">
   <link rel="modulepreload" href="js/ui/bottom-sheet.js">
   <link rel="modulepreload" href="js/ui/conditions-panel.js">
+  <link rel="modulepreload" href="js/ui/coordinates.js">
   <link rel="modulepreload" href="js/ui/entry-suggestions.js">
   <link rel="modulepreload" href="js/ui/gear-panel.js">
   <link rel="modulepreload" href="js/ui/login-scene.js">
   <link rel="modulepreload" href="js/ui/parking-panel.js">
+  <link rel="modulepreload" href="js/ui/place-dialog.js">
   <link rel="modulepreload" href="js/ui/plan-sheet.js">
   <link rel="modulepreload" href="js/ui/profile.js">
   <link rel="modulepreload" href="js/ui/route-card.js">
@@ -216,7 +220,7 @@
             <ol id="stops" class="stops"></ol>
             <div class="add-stop">
               <span class="dot add">+</span>
-              <input type="search" id="stop-search" placeholder="Add a stop: wreck, reef or coral name" autocomplete="off">
+              <input type="search" id="stop-search" placeholder="Add a stop: wreck, reef, coral or coordinates" autocomplete="off">
               <div id="stop-results" class="search-results hidden"></div>
             </div>
             <div id="entry-suggest"></div>
@@ -380,7 +384,7 @@
     <section class="mapzone">
       <div class="map-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="search" type="search" placeholder="Search wrecks, reefs, coral sites, beaches" autocomplete="off">
+        <input id="search" type="search" placeholder="Search wrecks, reefs, beaches or coordinates" autocomplete="off">
         <div id="search-results" class="search-results hidden"></div>
       </div>
       <div class="map-tools">
@@ -407,6 +411,7 @@
       <div class="legend" aria-label="Map legend">
         <span><i class="lg wreck"></i>Wreck</span>
         <span><i class="lg reef"></i>Artificial reef</span>
+        <span><i class="lg natural"></i>Natural reef</span>
         <span><i class="lg coral"></i>Corals</span>
         <span><i class="lg site"></i>Beach entry</span>
         <span><i class="lg pk">P</i>Parking</span>
@@ -446,6 +451,30 @@
     <div id="share-link" class="share-row"></div>
     <div class="section-title">As a PDF</div>
     <button id="share-pdf" class="btn ghost small">Open printable sheet</button>
+  </dialog>
+
+  <!-- ===== Save a location for everyone ===== -->
+  <dialog id="place-dialog" class="share-dialog alerts-dialog place-dialog">
+    <form method="dialog" class="share-close"><button class="icon-x" aria-label="Close">×</button></form>
+    <h2 id="place-title"></h2>
+    <p class="small muted"><span id="place-coords"></span>. Everyone with an account will see this location.</p>
+    <form id="place-form">
+      <div class="field"><label for="place-name">Name</label><input id="place-name" name="name" maxlength="120" pattern=".*\S.*" required autocomplete="off"></div>
+      <div class="field"><label for="place-kind">Save it under</label><select id="place-kind" name="kind" required></select></div>
+      <div class="row">
+        <div class="field"><label for="place-depth">Depth (ft)</label><input type="number" id="place-depth" name="depthFt" min="0" max="2000" step="any" inputmode="decimal"></div>
+        <div class="field"><label for="place-relief">Relief (ft off the bottom)</label><input type="number" id="place-relief" name="reliefFt" min="0" max="500" step="any" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="place-material" id="place-material-label"></label><input id="place-material" name="material" maxlength="120" autocomplete="off"></div>
+        <div class="field" id="place-since"><label for="place-deployed" id="place-since-label"></label><input id="place-deployed" name="deployed" maxlength="40" autocomplete="off"></div>
+      </div>
+      <div class="field"><label for="place-description">Description</label><textarea id="place-description" name="description" rows="3" maxlength="1000"></textarea></div>
+      <div class="actions-row">
+        <button class="btn" type="submit">Save location</button>
+        <span id="place-msg" class="msg"></span>
+      </div>
+    </form>
   </dialog>
 
   <!-- ===== Dive-window email alerts ===== -->
