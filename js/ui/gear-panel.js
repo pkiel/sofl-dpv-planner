@@ -138,7 +138,8 @@ function reserveText({ inputs: p, shape, gas: { reserve }, ccr }) {
   const depth = `${Math.round(shape.depthFt)} ft`;
   const solve = `${fmt(p.problemMin)} min`;
   const sac = `${fmt(p.stressSacCuftMin, 2)} cu ft/min`;
-  const { deco } = reserve;
+  const { deco, climb } = reserve;
+  const climbTime = `That's ${fmt(climb.min, 1)} min at an average of ${fmt(climb.avgFt)} ft (${fmt(climb.avgAta, 2)} ATA).`;
   if (deco) {
     const who = ccr ? "One diver" : "Two divers on your gas";
     const rest = shape.drift
@@ -146,22 +147,22 @@ function reserveText({ inputs: p, shape, gas: { reserve }, ccr }) {
       : `From there ${ccr ? "you're on" : "each diver is on their own"} ${deco.gas} for the ride home at ${fmt(reserve.rideDepthFt)} ft, ` +
         `${fmt(p.towSpeedFtMin)} ft/min (${minutes(reserve.homeMin)} with the current).`;
     return (
-      `${ccr ? "Bailout" : "Min gas"} to your first deco gas: ${solve} solving the problem at ${depth}, then up to the ` +
-      `${deco.gas} switch at ${deco.switchFt} ft. ${who} at ${sac}${ccr ? "" : " each"}. ${rest}`
+      `${ccr ? "Bailout" : "Min gas"} to your first deco gas: ${solve} solving the problem at ${depth}, 10 ft/min up to the ` +
+      `${deco.gas} switch at ${deco.switchFt} ft, 1 min to switch. ${climbTime} ${who} at ${sac}${ccr ? "" : " each"}. ${rest}`
     );
   }
   if (shape.drift) {
     return ccr
-      ? `Boat drift dive: bail out at ${depth}, ${solve} to sort it out, then ascend straight to the surface. One diver at ${sac}.`
-      : `Min gas for a boat drift dive: ${solve} solving the problem at ${depth}, then a direct ascent to the surface ` +
-          `(${fmt(reserve.ascentMin, 1)} min). Two divers on your gas at ${sac} each. No tow to shore, so distance doesn't change it.`;
+      ? `Boat drift dive: bail out at ${depth}, ${solve} to sort it out, then 10 ft/min straight to the surface. ${climbTime} One diver at ${sac}.`
+      : `Min gas for a boat drift dive: ${solve} solving the problem at ${depth}, then 10 ft/min straight to the surface. ` +
+          `${climbTime} Two divers on your gas at ${sac} each. No tow to shore, so distance doesn't change it.`;
   }
   const rideDepth = `${fmt(reserve.rideDepthFt)} ft (${fmt(reserve.rideDepthFt / 33 + 1, 1)} ATA)`;
   const ride = `${fmt(p.towSpeedFtMin)} ft/min (${minutes(reserve.homeMin)} with the current)`;
   return ccr
-    ? `Bail out at ${depth} at the farthest point, ${solve} to sort it out, climb to ${rideDepth}, ride to shore at ${ride}. One diver at ${sac}.`
-    : `Min gas, sized for the farthest point from shore: ${solve} solving the problem at ${depth}, climb to ${rideDepth}, ` +
-        `then your buddy's scooter tows you to shore there at ${ride}. Two divers on your gas at ${sac} each.`;
+    ? `Bail out at ${depth} at the farthest point, ${solve} to sort it out, 10 ft/min up to ${rideDepth}, ride to shore at ${ride}. ${climbTime.replace("That's", "Before the ride it's")} One diver at ${sac}.`
+    : `Min gas, sized for the farthest point from shore: ${solve} solving the problem at ${depth}, 10 ft/min up to ${rideDepth}, ` +
+        `then your buddy's scooter tows you to shore there at ${ride}. ${climbTime.replace("That's", "Before the tow it's")} Two divers on your gas at ${sac} each.`;
 }
 
 /** Where the dive's distance, depth and time come from, in words. */

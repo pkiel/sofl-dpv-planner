@@ -93,8 +93,21 @@ export function gaugeReading(p, cuft) {
 }
 
 // ---------- Reserve ----------
+const CLIMB_FT_MIN = 10;
+const GAS_SWITCH_MIN = 1;
+
 /**
- * Ascent at 30 ft/min up to half the max depth, then 10 ft/min to `toFt`.
+ * Min gas or bailout up to `toFt`, as consumption x average ATA x time: `extraMin` to solve the problem (and
+ * switch gas) plus the climb at 10 ft/min, all at the average of the two depths.
+ */
+export function climbOut(maxDepthFt, toFt, extraMin) {
+  const avgFt = (maxDepthFt + toFt) / 2;
+  const min = extraMin + (maxDepthFt - toFt) / CLIMB_FT_MIN;
+  return { min, avgFt, avgAta: ata(avgFt), ataMin: min * ata(avgFt) };
+}
+
+/**
+ * The deco gas part of the way up. Ascent at 30 ft/min up to half the max depth, then 10 ft/min to `toFt`.
  * Returns the minutes taken and the ATA-minutes breathed (multiply by SAC for cu ft).
  */
 export function ascent(maxDepthFt, toFt) {
@@ -128,7 +141,8 @@ function fixedReserveCuft(p) {
  * buddy's scooter tows you home there at towSpeedFtMin. Both divers breathe your gas at the stressed
  * SAC. The slow climb to the surface happens on the way in to shore, so it isn't added.
  * Bailout (CCR): the same profile for one diver.
- * With a deco gas: back gas only has to reach the switch depth of the first deco gas. From there each
+ * Time at depth and the climb are counted as in climbOut().
+ * With a deco gas: back gas only has to reach the switch depth of the first deco gas, plus a minute to switch. From there each
  * diver is on their own deco gas, so `deco` is what one diver needs for the rest of the way home. The ride
  * is never deeper than the switch.
  * Boat drift dives (p.drift): you can surface anywhere, so it is problemMin at max depth, then a direct
@@ -143,26 +157,27 @@ export function reserveAt(p, distanceFt) {
 
   const kind = ccr ? "bailout" : "minGas";
   const sac = (ccr ? 1 : 2) * p.stressSacCuftMin;
-  const atDepth = ata(p.depthFt) * p.problemMin;
   const first = firstDecoSwitch(p.tanks);
   const switchFt = first && Math.min(first.depthFt, p.depthFt);
   const rideDepthFt = p.drift ? 0 : Math.min(p.bailoutDepthFt, p.depthFt, switchFt ?? Infinity);
-  const up = ascent(p.depthFt, rideDepthFt);
+  const climb = first
+    ? climbOut(p.depthFt, switchFt, p.problemMin + GAS_SWITCH_MIN)
+    : climbOut(p.depthFt, rideDepthFt, p.problemMin);
   // No way home against the current means no amount of gas is enough, even at the exit.
   const rideAtaMin = p.drift ? 0 : homeSpeed > 0 ? ata(rideDepthFt) * homeMin : Infinity;
-  const reserve = { kind, rideDepthFt, ascentMin: up.min, homeMin: p.drift ? 0 : homeMin };
-  if (!first) return { ...reserve, cuft: sac * (atDepth + up.ataMin + rideAtaMin) };
+  const reserve = { kind, rideDepthFt, climb, homeMin: p.drift ? 0 : homeMin };
+  if (!first) return { ...reserve, cuft: sac * (climb.ataMin + rideAtaMin) };
 
-  const toSwitch = ascent(p.depthFt, switchFt).ataMin;
+  const aboveSwitch = ascent(p.depthFt, rideDepthFt).ataMin - ascent(p.depthFt, switchFt).ataMin;
   const usable = p.tanks.filter(t => t.use === "deco" && switchDepthFt(t.o2) >= rideDepthFt);
   const deco = {
     gas: gasName(first.tank.o2, first.tank.he),
     switchFt,
-    needCuft: p.stressSacCuftMin * (up.ataMin - toSwitch + rideAtaMin),
+    needCuft: p.stressSacCuftMin * (aboveSwitch + rideAtaMin),
     haveCuft: sum(usable.map(tankCuft))
   };
   deco.ok = deco.needCuft <= deco.haveCuft;
-  return { ...reserve, cuft: sac * (atDepth + toSwitch), deco };
+  return { ...reserve, cuft: sac * climb.ataMin, deco };
 }
 
 // ---------- What a dive needs ----------
