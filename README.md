@@ -75,7 +75,7 @@ To change the function's code, edit `scripts/alerts/` or the rules in `js/core/`
 - **Save plan** stores the route, gear numbers, your diver profile and the forecast to your account. Opening one of your plans and saving again updates it; **Save as new** keeps the original.
 - **Share** (Saved tab) a plan with a buddy who has an account by their sign-in email. It shows up in their Saved tab under *Shared with me*. They can open it and save their own copy; they can't change yours.
 - **Share link** works for anyone, no account: `?share=<token>` shows a read-only plan sheet. Turn the link off from the same dialog.
-- **PDF**: every plan has a printable one-page sheet (route sketch, magnetic headings, gas and battery, gases, deco notes, blank notes lines). Use **Print or save as PDF**.
+- **PDF**: every plan has a printable one-page sheet (route sketch on a plain, satellite, bathymetry or FWC reef map background, magnetic headings, gas and battery, gases, deco notes, blank notes lines). Use **Print or save as PDF**.
 - **My defaults** (Gear tab) saves your usual scooter speed, gear, cylinders and gases, SAC and gradient factors. They load every time you sign in.
 
 ## Free tier limits worth knowing
