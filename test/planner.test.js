@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ascent,
+  climbOut,
   completePlan,
   DEFAULT_PLAN,
   gaugeReading,
@@ -16,16 +17,17 @@ const near = (actual, expected, tolerance = 0.01) =>
 const plan = changes => ({ ...DEFAULT_PLAN, currentKn: 0, currentMode: "none", ...changes });
 const planned = p => requirements(p, manualShape(p));
 
-test("ascent is 30 ft/min to half the max depth, then 10 ft/min", () => {
+test("deco ascent is 30 ft/min to half the max depth, then 10 ft/min", () => {
   near(ascent(100, 0).min, 50 / 30 + 5);
   assert.deepEqual(ascent(30, 30), { min: 0, ataMin: 0 });
 });
 
-test("min gas is two divers: solve at depth, climb to 33 ft, tow to shore", () => {
+test("min gas is two divers: solve at depth, climb to the surface, and the tow to shore", () => {
   const p = plan({ depthFt: 66 });
-  // 1.5 cu ft/min for both. Solve: 1 min at 3 ATA. Climb 66 to 33 ft: 1.1 min at 2.5 ATA. Tow: 10 min at 2 ATA.
+  // 1.5 cu ft/min for both. Solve 1 min and climb 66 ft at 10 ft/min, all at 33 ft (2 ATA). Tow: 10 min at 2 ATA.
   const reserve = reserveAt(p, 1000);
-  near(reserve.cuft, 1.5 * (3 + 1.1 * 2.5 + 10 * 2));
+  near(reserve.cuft, 1.5 * (7.6 * 2 + 10 * 2));
+  near(reserve.rideCuft, 30);
   assert.equal(reserve.kind, "minGas");
 });
 
@@ -67,9 +69,9 @@ test("stages are breathed before back gas", () => {
 
 test("with EAN50, min gas stops at 70 ft and each diver rides home on their own deco gas", () => {
   const p = plan({ depthFt: 132, tanks: [air80, ean50] });
-  // Two divers: solve 1 min at 5 ATA, climb 132 to 70 ft at 30 ft/min.
+  // Two divers: 1 min to solve, 6.2 min climb and 1 min to switch, all at 101 ft.
   const { cuft, deco } = reserveAt(p, 1000);
-  near(cuft, 1.5 * (5 + (62 / 30) * (101 / 33 + 1)));
+  near(cuft, 1.5 * 8.2 * (101 / 33 + 1));
   assert.equal(deco.switchFt, 70);
   // One diver: 4 ft at 30 ft/min, 66 to 33 ft at 10 ft/min, then 10 min at 2 ATA.
   near(deco.needCuft, 0.75 * ((4 / 30) * (68 / 33 + 1) + 3.3 * 2.5 + 20));
@@ -81,7 +83,16 @@ test("with only oxygen, min gas goes to 20 ft and the ride home is there", () =>
   const reserve = reserveAt(p, 1000);
   assert.equal(reserve.deco.switchFt, 20);
   assert.equal(reserve.rideDepthFt, 20);
-  near(reserve.cuft, 1.5 * (3 + ascent(66, 20).ataMin));
+  near(reserve.cuft, 1.5 * climbOut(66, 20, 2).ataMin);
+});
+
+test("190 ft with EAN50 is 14 min at an average of 130 ft", () => {
+  const tanks = [newTank("back", "d-al40", { o2: 18, he: 45 }), ean50];
+  const p = plan({ rig: "ccr", depthFt: 190, tanks });
+  const { cuft, climb } = reserveAt(p, 0);
+  assert.deepEqual([climb.min, climb.avgFt], [14, 130]);
+  near(cuft, 14 * (130 / 33 + 1) * 0.75);
+  assert.equal(gaugeReading(p, cuft), "1950 psi");
 });
 
 test("the deepest deco gas sets the switch, and bailout follows it too", () => {
