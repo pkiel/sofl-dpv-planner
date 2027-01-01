@@ -2,6 +2,15 @@
 "generated": "2026-12-16",
 "wrecks": [
 {
+"source": "Miami-Dade County reef catalog",
+"name": "Half Moon",
+"lat": 25.727567,
+"lon": -80.134483,
+"depthFt": 10,
+"yearSunk": "1930",
+"notes": "154' steel sailing yacht"
+},
+{
 "name": "Arakanapka",
 "lat": 25.592047,
 "lon": -80.094767,
@@ -47,30 +56,12 @@
 "source": "NOAA AWOIS"
 },
 {
-"name": "Half Moon",
-"lat": 25.727111,
-"lon": -80.134525,
-"depthFt": 2,
-"yearSunk": null,
-"notes": "04489 HISTORY CL624/35--NOS; REMAINS OF UNCHARTED SUBM WK LOCATED THROUGH AIR PHOTOS; WHAT IS BELIEVED TO BE THE BOW IS LOCATED IN LAT 25-43-37.45N, LONG 80-08-04.66W; VERIFIED BY FIELD INSPECTION 7/12/35; WK IN 3 FT OF WATER AND HIGHEST PORTION",
-"source": "NOAA AWOIS"
-},
-{
 "name": "Wreck",
 "lat": 25.530217,
 "lon": -80.2598,
 "depthFt": null,
 "yearSunk": null,
 "notes": "SURVEY REQUIREMENT COMMENTS INVESTIGATE CHARTED \"FOUL\" AREA. DESCRIBE AND DELINEATE AREA \u00ec COMPLETELY. HISTORY CL894/79-- CES; VISIBLE WRECK BARING 3.2 FEET LOCATED IN LAT. \u00ec 25-31-47.4N, LONG. 80-15-36.1W. 40-FOOT WOODEN WRECK. AREA \u00ec SURRO",
-"source": "NOAA AWOIS"
-},
-{
-"name": "Mystic Isle",
-"lat": 25.710933,
-"lon": -80.080875,
-"depthFt": null,
-"yearSunk": "1986",
-"notes": "HISTORY LNM20/86 (5/20/86); 7TH CG DIST-- THE M/V MYSTIC ISLE HAS BEEN SUNK IN A CHARTED FISH HAVEN IN APPROX. POS. LAT 25-42-38N, LONG 80-04-52W (ENT 5/89 MJF) OPR-H328-OS-08-C; The wreck of the M/V MYSTIC ISLE was reported sunk in a charted",
 "source": "NOAA AWOIS"
 },
 {
@@ -1353,15 +1344,6 @@
 },
 {
 "name": "Wreck",
-"lat": 25.699383,
-"lon": -80.092505,
-"depthFt": 24,
-"category": null,
-"notes": "",
-"source": "NOAA nautical chart"
-},
-{
-"name": "Wreck",
 "lat": 25.830825,
 "lon": -80.072451,
 "depthFt": 321,
@@ -2328,6 +2310,15 @@
 "lat": 26.119225,
 "lon": -80.147538,
 "depthFt": null,
+"category": null,
+"notes": "",
+"source": "NOAA nautical chart"
+},
+{
+"name": "Wreck",
+"lat": 25.812038,
+"lon": -80.089982,
+"depthFt": 30,
 "category": null,
 "notes": "",
 "source": "NOAA nautical chart"

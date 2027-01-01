@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "source": "Miami-Dade County reef catalog",
+    "name": "Half Moon",
+    "lat": 25.727567,
+    "lon": -80.134483,
+    "depthFt": 10,
+    "yearSunk": "1930",
+    "notes": "154' steel sailing yacht"
+  }
+]

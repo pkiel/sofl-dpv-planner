@@ -40,6 +40,7 @@ CATEGORIES = {
     5: "Wreck showing hull",
 }
 UNNAMED = "Wreck"
+ALREADY_A_REEF = {"Mystic Isle"}  # AWOIS has it at an approximate position; the reef list has the real one
 SAME_AS_REEF_M = 60
 SAME_WRECK_M = 150
 FT_PER_M = 3.28084
@@ -65,6 +66,8 @@ def awois_wrecks():
         if lat is None or lon is None:
             continue
         name = (a["VESSLTERMS"] or "").strip().title()
+        if name in ALREADY_A_REEF:
+            continue
         yield {
             "name": UNNAMED if name in ("", "Unknown") else name,
             "lat": round(lat, 6),
@@ -98,8 +101,15 @@ def charted_wrecks():
 
 
 def artificial_reefs():
-    rows = features(FWC, where="Coast='Atlantic'", outFields="Lat_DD,Long_DD", returnGeometry="false")
-    return [(r["attributes"]["Lat_DD"], r["attributes"]["Long_DD"]) for r in rows if r["attributes"]["Lat_DD"]]
+    """Where the site shows each reef: FWC's position, or Miami-Dade County's where that corrects it."""
+    county = json.loads((DATA / "miami_dade_reefs.json").read_text())
+    corrected = {c["deployId"]: (c["lat"], c["lon"]) for c in county["corrections"]}
+    rows = features(FWC, where="Coast='Atlantic'", outFields="DeployID,Lat_DD,Long_DD", returnGeometry="false")
+    state = [r["attributes"] for r in rows]
+    return [
+        *(corrected.get(a["DeployID"], (a["Lat_DD"], a["Long_DD"])) for a in state if a["Lat_DD"]),
+        *((r["lat"], r["lon"]) for r in county["reefs"]),
+    ]
 
 
 # ---------- Merging ----------
