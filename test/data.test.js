@@ -30,3 +30,14 @@ test("county corrections move only the matching state reefs", () => {
   assert.equal(kept, state[1]);
   assert.equal(added.source, "County");
 });
+
+test("hand-entered wrecks are in the built wreck list", () => {
+  const read = file => JSON.parse(readFileSync(new URL(`../data/${file}`, import.meta.url), "utf8"));
+  const { wrecks } = read("wrecks.json");
+  for (const wreck of read("wrecks_extra.json")) {
+    assert.deepEqual(
+      wrecks.find(w => w.name === wreck.name),
+      wreck
+    );
+  }
+});

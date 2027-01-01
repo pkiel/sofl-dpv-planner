@@ -560,6 +560,17 @@ select.tool {
   padding-top: 0.4rem;
   margin-top: 0.4rem;
 }
+.pop-group summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.pop-scroll {
+  max-height: 9rem;
+  overflow-y: auto;
+}
+.leaflet-popup-content .pop-scroll p {
+  margin: 0.4rem 0;
+}
 .pop-group:first-of-type {
   border-top: 0;
   margin-top: 0;
