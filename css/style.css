@@ -334,6 +334,10 @@ body:has(#demo-banner:not(.hidden)) .workspace {
   left: 14px;
   width: min(380px, calc(100% - 28px));
 }
+/* While typing, results go over the toolbar (and the phone's sheet), which would otherwise hide them */
+.map-search:focus-within {
+  z-index: 1250;
+}
 .map-search svg {
   position: absolute;
   left: 12px;

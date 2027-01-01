@@ -1,6 +1,6 @@
 // Name search for wrecks, reefs, corals and beaches, including the names ships had before they were
 // renamed for a sponsor: FWC's "Cleve Jones, Sr." is described as `232' Steel Freighter, the "Jupiter Star"`.
-const MAX_RESULTS = 8;
+const MAX_RESULTS = 40; // the list scrolls; enough for numbered series such as Eternal Reef #1 to #52
 const MIN_QUERY = 2;
 
 const normalize = text =>

@@ -80,6 +80,7 @@ function wireSearchBox(input, list, onPick) {
   const highlight = i => {
     highlighted = Math.max(0, Math.min(results.length - 1, i));
     update();
+    $("button.on", list)?.scrollIntoView({ block: "nearest" });
   };
   const close = () => show(list, false);
   const pick = (e, item) => {
