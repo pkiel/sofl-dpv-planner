@@ -8,6 +8,7 @@ A free, static web app for planning scooter (DPV) beach dives in South Florida.
 - **Accounts:** email and password logins through Supabase. Sign-up only works with an invite link you share, or you add people yourself. Visitors do not need a Claude account.
 - **Map and route:** satellite, street and bathymetry basemaps with the FWC Unified Florida Reef Tract Map (reef habitat), FWC artificial reefs and wrecks, NOAA bathymetry (NCEI DEM mosaic, BlueTopo and NOS surveys) and OpenStreetMap parking. Draw waypoints from your entry to get a dive card with magnetic headings, scoot times at 100 ft/min, depths, bottom type and wrecks near the route.
 - **Coordinates:** tap the map to see a point's coordinates with its depth and bottom type. Type coordinates in the search box (`25.7058 -80.07977`, `25 42.348N 80 04.786W` or degrees, minutes and seconds) to jump there and drop a pin.
+- **Save location:** tap any spot without a pin, choose Save location, and name it as a wreck, artificial reef, natural reef or coral site, with depth, relief, type, year and a description. Every member sees it on the map and in search. Only the person who saved it can edit or delete it.
 - **Suggest a dive:** describe what you want to see (or tick boxes) and get beach sites and wrecks you can reach at your scoot speed. It's rule-based for now and built so an AI chat can be added later.
 - **Getting there:** nearest public parking, Google Maps directions and Street View.
 - **Saved plans:** each user's plans, routes included, are private to them.
@@ -129,4 +130,4 @@ is in `data/parking_city.json`, built by `python3 scripts/build_city_parking.py`
 no public API, so city GIS data is the source for metered zones.
 
 Crew parking spots: "Park here" saves to the `parking_spots` table (section 10 of `supabase/schema.sql`), visible to
-every member. The Google parking panel in Getting there uses the same Maps Embed key as Street View.
+every member. "Save location" saves to `saved_places` (section 13) the same way. The Google parking panel in Getting there uses the same Maps Embed key as Street View.

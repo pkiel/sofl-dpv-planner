@@ -1,7 +1,7 @@
 // Parking near a beach entry, and entries near parking.
 // The SE Florida coast is saved in data/ (OpenStreetMap plus city GIS data), because the public
 // Overpass servers are often busy. Elsewhere they are asked live.
-import { distanceFt, facesOcean, latLon, nearestOnLines } from "../lib/geo.js";
+import { distanceFt, facesOcean, isOnLand, latLon, nearestOnLines } from "../lib/geo.js";
 import { getJSON } from "../lib/http.js";
 
 const FT_PER_M = 3.28084;
@@ -165,11 +165,13 @@ export async function suggestEntries(target, { speedFtMin, radiusM = 3000 }) {
 }
 
 const PARK_HERE_PATIENCE_MS = 5000;
-/** Can you park here? True next to a road, lot or park (within about 100 ft), and never in the ocean. */
+/** Can you park here? True next to a road, lot or park (within about 100 ft), and never in the water. */
 export async function canParkAt(lat, lon) {
   const saved = await savedNear(lat, lon, 400);
   if (saved) {
-    if (saved.coast.length && facesOcean([lat, lon], saved.coast, 0)) return false;
+    // Every saved shoreline, not only those nearby: far offshore there are none within reach.
+    const coast = (await loadSaved()).coast.map(({ line }) => line);
+    if (!isOnLand([lat, lon], coast)) return false;
     if (saved.lots.some(lot => distanceFt([lat, lon], latLon(lot)) <= 100)) return true;
   }
   const around = `(around:30,${lat},${lon})`;

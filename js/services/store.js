@@ -232,3 +232,53 @@ export async function deleteSpot(id) {
     );
   else await run(supabase.from("parking_spots").delete().eq("id", id));
 }
+
+// ---------- Locations saved from the map, shared with every member ----------
+const LOCAL_PLACES = "dpv_saved_places_v1";
+
+const placeFromRow = ({ id, user_id, kind, name, lat, lon, depth_ft, relief_ft, material, since, notes }, me) => ({
+  ...{ id, kind, name, lat, lon, material },
+  depthFt: depth_ft,
+  reliefFt: relief_ft,
+  deployed: since,
+  description: notes,
+  type: "",
+  source: user_id === me ? "saved by you" : "saved by a member",
+  saved: true,
+  mine: user_id === me
+});
+const placeToRow = ({ kind, name, lat, lon, depthFt, reliefFt, material, deployed, description }) => ({
+  ...{ kind, name, lat, lon, material },
+  depth_ft: depthFt,
+  relief_ft: reliefFt,
+  since: deployed,
+  notes: description
+});
+
+export async function listSavedPlaces() {
+  if (demoMode) return readLocal(LOCAL_PLACES, []).map(row => placeFromRow(row));
+  const [me, rows] = await Promise.all([userId(), run(supabase.from("saved_places").select("*"))]);
+  return rows.map(row => placeFromRow(row, me));
+}
+
+/** Inserts a location, or updates it when it has an id. Returns it as saved. */
+export async function saveSavedPlace({ id, ...place }) {
+  const row = placeToRow(place);
+  if (demoMode) {
+    const local = { ...row, id: id ?? crypto.randomUUID() };
+    writeLocal(LOCAL_PLACES, [...readLocal(LOCAL_PLACES, []).filter(r => r.id !== local.id), local]);
+    return placeFromRow(local);
+  }
+  const table = supabase.from("saved_places");
+  const call = id ? table.update({ ...row, updated_at: now() }).eq("id", id) : table.insert(row);
+  return placeFromRow(await run(call.select().single()), await userId());
+}
+
+export async function deleteSavedPlace(id) {
+  if (demoMode)
+    writeLocal(
+      LOCAL_PLACES,
+      readLocal(LOCAL_PLACES, []).filter(r => r.id !== id)
+    );
+  else await run(supabase.from("saved_places").delete().eq("id", id));
+}

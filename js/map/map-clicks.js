@@ -8,8 +8,10 @@ import { addStop, drawStop, setStart } from "../trip-actions.js";
 import { coordinatesLine } from "../ui/coordinates.js";
 import { isDrawing } from "../ui/toolbar.js";
 import { addParkingSpot } from "../ui/parking-panel.js";
+import { openPlaceDialog } from "../ui/place-dialog.js";
 import { L, map, openMarker } from "./map.js";
 import { measure } from "./measure.js";
+import { showPlace } from "./place-markers.js";
 
 const PIN_COLOR = "#7c3aed";
 
@@ -61,6 +63,18 @@ async function fillPointInfo(p, el, popup) {
   render(pointInfo({ p, depth, habitat, canPark: isBoatDrop() ? false : null }), el);
   popup.update();
   render(pointInfo({ p, depth, habitat, canPark: await parking }), el);
+  popup.update();
+}
+
+/** Names this point and saves it for every member. The pin stays until it's saved. */
+function saveLocation([lat, lon], depth, habitat) {
+  map.closePopup();
+  const isReef = /reef|ridge|coral/i.test(habitat?.type);
+  const known = { lat, lon, kind: isReef ? "reef" : "", depthFt: depth && Math.round(depth) };
+  openPlaceDialog(known, place => {
+    clearPin();
+    showPlace(place);
+  });
 }
 
 /** canPark: null while it's being checked. */
@@ -81,6 +95,7 @@ function pointInfo({ p, depth, habitat, canPark }) {
     <div class="pop-actions">
       <button class="btn small" @click=${closeThen(() => addStop(p, habitat?.type))}>➕ Add to route</button>
       <button class="btn small ghost" @click=${closeThen(() => setStart(p, isBoatDrop() ? "Boat drop" : "Custom entry"))}>Start here</button>
+      <button class="btn small ghost" @click=${() => saveLocation(p, depth, habitat)}>Save location</button>
       ${
         canPark === false
           ? nothing

@@ -1,17 +1,20 @@
 // Pins and popups for beaches, wrecks, artificial reefs and corals.
+import { KINDS } from "../core/place-kinds.js";
 import { SITES } from "../core/sites.js";
 import { html, nothing, render, textElement } from "../lib/dom.js";
 import { on } from "../lib/events.js";
 import { fmt, plural } from "../lib/format.js";
 import { latLon } from "../lib/geo.js";
-import { placeKind, places } from "../places.js";
+import { placeKind, places, removePlace } from "../places.js";
 import { commonCoralName } from "../services/gis.js";
 import { hasRoute, isStop } from "../trip.js";
 import { addStop, selectSite } from "../trip-actions.js";
 import { coordinatesLine } from "../ui/coordinates.js";
+import { openPlaceDialog } from "../ui/place-dialog.js";
+import { flash } from "../ui/shell.js";
 import { L, layers, map } from "./map.js";
 
-const COLORS = { wreck: "#6b7280", reef: "#dc2626", coral: "#16a34a", beach: "#0e7490" };
+const COLORS = { wreck: "#6b7280", reef: "#dc2626", natural: "#d97706", coral: "#16a34a", beach: "#0e7490" };
 const FADED = { nearby: 0.75, other: 0.4 };
 const FILL_OPACITY = 0.95;
 const MAX_DESCRIPTION = 280;
@@ -30,10 +33,11 @@ export function initPlaceMarkers() {
       .addTo(map);
   }
   on("places", () => {
+    dropRemovedPlaces();
     for (const place of places.reefs) {
       if (markers.has(place)) continue;
-      const style = place.wreck ? { radius: 6, fillColor: COLORS.wreck } : { radius: 4.5, fillColor: COLORS.reef };
-      addMarker(place, layers.places, style, reefPopup);
+      const style = { radius: place.kind === "wreck" ? 6 : 4.5, fillColor: COLORS[KINDS[place.kind].color] };
+      addMarker(place, layerFor(place), style, reefPopup);
     }
     for (const spot of places.coralSpots) {
       if (markers.has(spot)) continue;
@@ -42,6 +46,24 @@ export function initPlaceMarkers() {
       }).bindTooltip(textElement(spot.name), { direction: "top" });
     }
   });
+}
+
+const layerFor = place => (place.kind === "coral" ? layers.corals : layers.places);
+
+/** Takes saved locations that were deleted or edited off the map. */
+function dropRemovedPlaces() {
+  const current = new Set(places.reefs);
+  for (const [place, marker] of markers) {
+    if (!place.saved || current.has(place)) continue;
+    layerFor(place).removeLayer(marker);
+    markers.delete(place);
+  }
+}
+
+/** Opens a saved location's popup where the map is now, turning its layer back on if it was hidden. */
+export function showPlace(place) {
+  layerFor(place).addTo(map);
+  markerFor(place).openPopup();
 }
 
 function addMarker(place, layer, style, popupBody, popupOptions) {
@@ -74,20 +96,39 @@ function popupContent(body, place) {
     addStop(latLon(place), place.name);
   };
   render(
-    html`${body}${coordinatesLine(latLon(place))}<div class="pop-actions"><button class="btn small" @click=${add}>➕ Add to route</button></div>`,
+    html`${body}${coordinatesLine(latLon(place))}<div class="pop-actions"><button class="btn small" @click=${add}>➕ Add to route</button>${place.mine ? ownerButtons(place) : nothing}</div>`,
     el
   );
   return el;
 }
 
+function ownerButtons(place) {
+  const edit = () => {
+    map.closePopup();
+    openPlaceDialog(place, showPlace);
+  };
+  const remove = async () => {
+    if (!confirm(`Delete "${place.name}" for everyone?`)) return;
+    try {
+      await removePlace(place);
+      flash(`Deleted ${place.name}.`);
+    } catch (err) {
+      flash(err.message);
+    }
+  };
+  return html`
+    <button class="btn small ghost" @click=${edit}>Edit</button>
+    <button class="btn small ghost" @click=${remove}>Delete</button>`;
+}
+
 const title = (name, subtitle) => html`<div class="pop-title">${name}</div><div class="pop-sub">${subtitle}</div>`;
 
 const reefPopup = place => html`
-  ${title(place.name, `${placeKind(place)} · ${place.material || place.type}`)}
+  ${title(place.name, `${[placeKind(place), place.material || place.type].filter(Boolean).join(" · ")}`)}
   ${place.depthFt ? `Depth ${fmt(place.depthFt)} ft` : "Depth: tap the map nearby for bathymetry"}${
     place.reliefFt ? `, relief ${fmt(place.reliefFt)} ft` : ""
   }<br>
-  <span class="muted">${place.description.slice(0, MAX_DESCRIPTION)}${place.deployed ? ` · deployed ${place.deployed}` : ""}<br>
+  <span class="muted">${place.description.slice(0, MAX_DESCRIPTION)}${place.deployed ? ` · ${place.saved ? KINDS[place.kind].since.verb : "deployed"} ${place.deployed}` : ""}<br>
     Source: ${place.source || "FWC artificial reefs"}</span>`;
 
 const coralPopup = spot => html`

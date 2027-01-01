@@ -1389,7 +1389,15 @@ li.ret .leg-n {
   background: #16a34a;
 }
 
+.poi-dot.natural,
+.lg.natural {
+  background: #d97706;
+}
+
 .pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
   margin-top: 0.4rem;
 }
 /* Horizontal map legend */
@@ -1969,6 +1977,15 @@ li.ret .leg-n {
   width: min(520px, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
   overflow: auto;
+}
+.place-dialog .row {
+  grid-template-columns: 1fr 1fr;
+}
+.place-dialog .field {
+  margin-bottom: 0.6rem;
+}
+.place-dialog .row .field {
+  margin-bottom: 0;
 }
 .alerts-dialog .row {
   grid-template-columns: 1fr 1fr;

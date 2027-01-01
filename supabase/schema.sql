@@ -313,3 +313,32 @@ select cron.schedule(name, sched, $job$
   );
 $job$)
 from (values ('dive-alerts-0405utc', '5 4 * * *'), ('dive-alerts-0505utc', '5 5 * * *')) as j(name, sched);
+
+-- 13) Locations members save from the map with "Save location": wrecks, reefs and corals.
+--     Every member can see them; only the person who saved one can change or delete it.
+create table if not exists public.saved_places (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid default auth.uid() references auth.users(id) on delete set null,  -- the location outlives the account
+  kind        text not null check (kind in ('wreck', 'artificial', 'reef', 'coral')),
+  name        text not null check (length(trim(name)) between 1 and 120),
+  lat         double precision not null check (lat between 23 and 32),
+  lon         double precision not null check (lon between -88 and -77),
+  depth_ft    real check (depth_ft between 0 and 2000),
+  relief_ft   real check (relief_ft between 0 and 500),
+  material    text not null default '' check (length(material) <= 120),      -- vessel type, reef material or coral species
+  since       text not null default '' check (length(since) <= 40),          -- year sunk, placed or seen
+  notes       text not null default '' check (length(notes) <= 1000),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+alter table public.saved_places enable row level security;
+revoke all on public.saved_places from anon;
+grant select, insert, update, delete on public.saved_places to authenticated;
+drop policy if exists "saved places: read" on public.saved_places;
+drop policy if exists "saved places: add" on public.saved_places;
+drop policy if exists "saved places: change own" on public.saved_places;
+drop policy if exists "saved places: delete own" on public.saved_places;
+create policy "saved places: read" on public.saved_places for select using (public.is_member());
+create policy "saved places: add" on public.saved_places for insert with check (auth.uid() = user_id and public.is_member());
+create policy "saved places: change own" on public.saved_places for update using (auth.uid() = user_id and public.is_member());
+create policy "saved places: delete own" on public.saved_places for delete using (auth.uid() = user_id and public.is_member());

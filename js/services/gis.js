@@ -242,10 +242,10 @@ async function loadAll(loaders) {
   });
 }
 
-/** Every known wreck and artificial reef; `wreck` tells them apart. */
+/** Every known wreck and artificial reef; `kind` tells them apart. */
 export async function loadReefs() {
   const reefs = (await loadAll([loadArtificialReefs, loadChartedWrecks])).flat();
-  return reefs.map(r => ({ ...r, wreck: /vessel/i.test(r.type) }));
+  return reefs.map(r => ({ ...r, kind: /vessel/i.test(r.type) ? "wreck" : "artificial" }));
 }
 
 // ---------- Corals ----------

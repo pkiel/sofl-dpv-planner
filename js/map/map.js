@@ -90,6 +90,8 @@ const depthContours = () =>
   );
 
 export function initMap() {
+  // Popups open clear of the search bar and toolbar above them.
+  L.Popup.mergeOptions({ autoPanPaddingTopLeft: [10, coveredBySheet() ? SEARCH_BAR_PX : 64] });
   const bases = basemaps();
   const habitat = reefHabitat();
   map = L.map("map", {

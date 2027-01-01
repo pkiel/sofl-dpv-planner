@@ -8,6 +8,7 @@ import { compass, fmt, heading, plural, yards } from "../lib/format.js";
 import { distToSegmentFt, latLon } from "../lib/geo.js";
 import { L } from "../map/map.js";
 import { focusMarkers } from "../map/place-markers.js";
+import { KINDS } from "../core/place-kinds.js";
 import { placeKind, places } from "../places.js";
 import { commonCoralName } from "../services/gis.js";
 import { detailsOf, hasRoute, isStop, stopLabel, trip } from "../trip.js";
@@ -128,7 +129,7 @@ function placesNearby(offRouteFt) {
 
 function describe({ place }) {
   if (place.count) return { kind: "Corals", color: "coral" };
-  return { kind: placeKind(place), color: place.wreck ? "wreck" : "reef" };
+  return { kind: placeKind(place), color: KINDS[place.kind].color };
 }
 
 /** One entry per kind and name, so a cluster of unnamed wrecks doesn't flood the list. */

@@ -52,7 +52,7 @@ const MAX_SUGGESTIONS = 12;
 
 /**
  * Up to 12 dives, best first: { site, target, title, detail, reasons }.
- *   places    wrecks and artificial reefs
+ *   places    wrecks, reefs and saved locations; their kind is one of the INTERESTS
  *   acropora  staghorn and elkhorn sightings
  *   ratings   conditions already known, by site id
  */
@@ -97,7 +97,7 @@ function beachDive(site, acropora, { wants, maxDepthFt, maxScootMin, inArea, rat
 function placeDive(place, sites, { wants, maxDepthFt, maxScootMin, inArea, ratingScore, speedFtMin }) {
   const unknownWreck = !place.depthFt && place.name === "Wreck";
   if (unknownWreck || place.depthFt > maxDepthFt) return null;
-  const tag = place.wreck ? "wreck" : "artificial";
+  const tag = place.kind;
   if (wants.size && !wants.has(tag) && !(tag === "artificial" && wants.has("reef"))) return null;
 
   const { item: site, distanceFt: outFt } = nearest(latLon(place), sites);

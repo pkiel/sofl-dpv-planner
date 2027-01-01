@@ -63,6 +63,29 @@ export function nearestOnLines(p, lines) {
 }
 
 /**
+ * True if p is on the land side of the closest shoreline. OpenStreetMap draws coastlines with land on
+ * the left, so this works for the ocean, bays and the Intracoastal alike.
+ */
+export function isOnLand(p, coast) {
+  const k = Math.cos(toRad(p[0]));
+  let closest = { distance: Infinity, left: 0 };
+  for (const line of coast) {
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const c = closestOnSegment(p, a, b);
+      const distance = Math.hypot((p[1] - c[1]) * k, p[0] - c[0]);
+      if (distance > closest.distance + 1e-9) continue;
+      const [dx, dy] = [(b[1] - a[1]) * k, b[0] - a[0]];
+      const left = (dx * (p[0] - a[0]) - dy * (p[1] - a[1]) * k) / (Math.hypot(dx, dy) || 1);
+      // At a corner two segments are equally close; the one p is more squarely beside has the right side.
+      const isTie = distance > closest.distance - 1e-9;
+      if (!isTie || Math.abs(left) > Math.abs(closest.left)) closest = { distance, left };
+    }
+  }
+  return closest.left > 0;
+}
+
+/**
  * True if a line due east from p (shifted east by offsetDeg) crosses no shoreline, i.e. p is on
  * the Atlantic side of the beach rather than inland, on the Intracoastal or in a lagoon.
  */
