@@ -22,11 +22,12 @@ test("deco ascent is 30 ft/min to half the max depth, then 10 ft/min", () => {
   assert.deepEqual(ascent(30, 30), { min: 0, ataMin: 0 });
 });
 
-test("min gas is two divers: solve at depth, climb to 33 ft, tow to shore", () => {
+test("min gas is two divers: solve at depth, climb to the surface, and the tow to shore", () => {
   const p = plan({ depthFt: 66 });
-  // 1.5 cu ft/min for both. Solve 1 min and climb 33 ft at 10 ft/min, all at 49.5 ft (2.5 ATA). Tow: 10 min at 2 ATA.
+  // 1.5 cu ft/min for both. Solve 1 min and climb 66 ft at 10 ft/min, all at 33 ft (2 ATA). Tow: 10 min at 2 ATA.
   const reserve = reserveAt(p, 1000);
-  near(reserve.cuft, 1.5 * (4.3 * 2.5 + 10 * 2));
+  near(reserve.cuft, 1.5 * (7.6 * 2 + 10 * 2));
+  near(reserve.rideCuft, 30);
   assert.equal(reserve.kind, "minGas");
 });
 

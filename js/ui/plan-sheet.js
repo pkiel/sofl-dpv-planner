@@ -163,8 +163,8 @@ function reserveFact(p, shape, depthFt, { reserve, endReserve }) {
   const out = `${yards(shape.outFt)} yd`;
   const rideDepth = `${fmt(p.bailoutDepthFt)} ft`;
   return reserve.kind === "bailout"
-    ? `${amount} from ${out} out at ${fmt(depthFt)} ft, riding home at ${rideDepth}`
-    : `${amount} at the farthest point (${out}, towed home at ${rideDepth}, ${fmt(p.towSpeedFtMin)} ft/min), ${gaugeReading(p, endReserve)} at the exit`;
+    ? `${amount} from ${out} out at ${fmt(depthFt)} ft, including ${fmt(reserve.rideCuft)} cu ft to ride home at ${rideDepth}`
+    : `${amount} at the farthest point (${out}), including ${fmt(reserve.rideCuft)} cu ft for the tow home (${rideDepth}, ${fmt(p.towSpeedFtMin)} ft/min), ${gaugeReading(p, endReserve)} at the exit`;
 }
 
 function diverFacts({ scooter, gearNotes, buddy, emergency, deco = {} }) {

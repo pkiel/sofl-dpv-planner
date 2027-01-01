@@ -157,12 +157,13 @@ function reserveText({ inputs: p, shape, gas: { reserve }, ccr }) {
       : `Min gas for a boat drift dive: ${solve} solving the problem at ${depth}, then 10 ft/min straight to the surface. ` +
           `${climbTime} Two divers on your gas at ${sac} each. No tow to shore, so distance doesn't change it.`;
   }
-  const rideDepth = `${fmt(reserve.rideDepthFt)} ft (${fmt(reserve.rideDepthFt / 33 + 1, 1)} ATA)`;
-  const ride = `${fmt(p.towSpeedFtMin)} ft/min (${minutes(reserve.homeMin)} with the current)`;
-  return ccr
-    ? `Bail out at ${depth} at the farthest point, ${solve} to sort it out, 10 ft/min up to ${rideDepth}, ride to shore at ${ride}. ${climbTime.replace("That's", "Before the ride it's")} One diver at ${sac}.`
-    : `Min gas, sized for the farthest point from shore: ${solve} solving the problem at ${depth}, 10 ft/min up to ${rideDepth}, ` +
-        `then your buddy's scooter tows you to shore there at ${ride}. ${climbTime.replace("That's", "Before the tow it's")} Two divers on your gas at ${sac} each.`;
+  const ride =
+    `${ccr ? "the ride home" : "your buddy's scooter towing you home"} at ${fmt(reserve.rideDepthFt)} ft, ` +
+    `${fmt(p.towSpeedFtMin)} ft/min (${minutes(reserve.homeMin)} with the current)`;
+  return (
+    `${ccr ? "Bailout" : "Min gas"} at the farthest point from shore: ${solve} solving the problem at ${depth}, then 10 ft/min to the surface. ` +
+    `${climbTime} On top of that, ${cuft(reserve.rideCuft)} for ${ride}. ${ccr ? "One diver" : "Two divers on your gas"} at ${sac}${ccr ? "" : " each"}.`
+  );
 }
 
 /** Where the dive's distance, depth and time come from, in words. */
@@ -277,6 +278,12 @@ function tableRows({ inputs: p, shape, gas, ccr }) {
   return [
     use,
     row(deco ? reserveName : `${reserveName} for the farthest point`, volume(gas.reserve.cuft)),
+    gas.reserve.rideCuft > 0
+      ? row(
+          `Of that, the ${ccr ? "ride" : "tow"} home at ${fmt(gas.reserve.rideDepthFt)} ft`,
+          `${cuft(gas.reserve.rideCuft)} (${minutes(gas.reserve.homeMin)})`
+        )
+      : nothing,
     ccr ? nothing : row("Reserve back at the exit", volume(gas.endReserve)),
     row(
       "Kick home alone from the farthest point",
