@@ -129,7 +129,22 @@ const reefPopup = place => html`
     place.reliefFt ? `, relief ${fmt(place.reliefFt)} ft` : ""
   }<br>
   <span class="muted">${place.description.slice(0, MAX_DESCRIPTION)}${place.deployed ? ` · ${place.saved ? KINDS[place.kind].since.verb : "deployed"} ${place.deployed}` : ""}<br>
-    Source: ${place.source || "FWC artificial reefs"}</span>`;
+    Source: ${place.source || "FWC artificial reefs"}</span>
+  ${place.details?.length ? moreDetails(place.details) : nothing}`;
+
+const moreDetails = paragraphs => html`
+  <details class="pop-group" @toggle=${keepPopupInView}>
+    <summary>History and layout</summary>
+    <div class="pop-scroll">${paragraphs.map(text => html`<p>${text}</p>`)}</div>
+  </details>`;
+
+const POPUP_MARGIN_PX = 12;
+/** Popups grow upward when a section opens, so pan down if the title would end up under the toolbar. */
+function keepPopupInView({ target }) {
+  const popup = target.closest(".leaflet-popup").getBoundingClientRect();
+  const hidden = document.querySelector(".map-tools").getBoundingClientRect().bottom + POPUP_MARGIN_PX - popup.top;
+  if (hidden > 0) map.panBy([0, -hidden]);
+}
 
 const coralPopup = spot => html`
   ${title(spot.name, `Corals · ${plural(spot.count, "record")} here`)}

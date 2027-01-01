@@ -2,6 +2,21 @@
 "generated": "2026-12-16",
 "wrecks": [
 {
+"source": "Dive site notes, position from NOAA sonar surveys",
+"name": "Esmeralda",
+"lat": 25.70699,
+"lon": -80.08014,
+"depthFt": 190,
+"reliefFt": 14,
+"category": "147' luxury yacht, built 1897",
+"notes": "Antique yacht trimmed in teak and mahogany, formerly the \"Hiawatha\". Sank at her Miami dock in the 1926 hurricane, was raised in 1927, then towed offshore and disposed of. Divers found her by accident in 1994 after drifting north off the Mystic Isle.",
+"details": [
+"As the Hiawatha she was the Great Lakes pleasure yacht of Julius Fleischmann, yeast heir and mayor of Cincinnati. She was sold in 1924, renamed and moved to Miami. Only one of the six people aboard survived the 1926 sinking.",
+"The wreck is relatively intact for her age, though shorter than when she was built. The deck and bulkheads have deteriorated, and parts of the upper deck lie off the starboard side. The engine is in the machinery spaces toward the stern, and portholes, light fixtures, tubs and sinks rest mostly in the stern. More is buried in sediment.",
+"Expect large grouper and hogfish, and sometimes sailfish during deco stops, mostly in spring."
+]
+},
+{
 "source": "Miami-Dade County reef catalog",
 "name": "Half Moon",
 "lat": 25.727567,

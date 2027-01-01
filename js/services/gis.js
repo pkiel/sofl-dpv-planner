@@ -222,11 +222,13 @@ const loadArtificialReefs = () =>
 /** Charted and historic wrecks saved by scripts/build_wrecks.py. */
 async function loadChartedWrecks() {
   const { wrecks } = await getJSON(new URL("../../data/wrecks.json", import.meta.url));
-  return wrecks.map(({ name, lat, lon, depthFt, category, yearSunk, notes, source }) => ({
+  return wrecks.map(({ name, lat, lon, depthFt, reliefFt, category, yearSunk, notes, details, source }) => ({
     name,
     lat,
     lon,
     depthFt,
+    reliefFt,
+    details,
     source,
     type: "Vessel",
     material: category || (source === "NOAA AWOIS" ? "Historic wreck" : "Shown on NOAA nautical charts"),
