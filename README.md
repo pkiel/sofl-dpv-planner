@@ -90,6 +90,8 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 [{ "name": "Example wreck", "lat": 26.30000, "lon": -80.05000, "depthFt": 170, "notes": "Freighter, sank 1987" }]
 ```
 
+`data/miami_dade_reefs.json` adds the sites in [Miami-Dade County's reef catalog](https://www.miamidade.gov/resources/environment/documents/artificial-reef-catalog.pdf) (November 2025) that FWC's list leaves out. The county gives positions in degrees and decimal minutes; the file holds decimal degrees. `type` is `Vessel` for wrecks, or the material for artificial reefs.
+
 ## Code
 Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHub Pages serves the repo as it is, so a change to a file in `js/` or `css/` is live once it's on `main`.
 

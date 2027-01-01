@@ -233,6 +233,12 @@ async function loadChartedWrecks() {
   }));
 }
 
+/** Reefs and wrecks in Miami-Dade County's own catalog that FWC's list leaves out. */
+async function loadCountyReefs() {
+  const { source, reefs } = await getJSON(new URL("../../data/miami_dade_reefs.json", import.meta.url));
+  return reefs.map(reef => ({ ...reef, source, county: "Miami-Dade", material: "" }));
+}
+
 /** Resolves each loader, logging failures and using an empty list in their place. */
 async function loadAll(loaders) {
   const results = await Promise.allSettled(loaders.map(load => load()));
@@ -244,7 +250,7 @@ async function loadAll(loaders) {
 
 /** Every known wreck and artificial reef; `kind` tells them apart. */
 export async function loadReefs() {
-  const reefs = (await loadAll([loadArtificialReefs, loadChartedWrecks])).flat();
+  const reefs = (await loadAll([loadArtificialReefs, loadCountyReefs, loadChartedWrecks])).flat();
   return reefs.map(r => ({ ...r, kind: /vessel/i.test(r.type) ? "wreck" : "artificial" }));
 }
 
