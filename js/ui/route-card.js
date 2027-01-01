@@ -65,15 +65,22 @@ function totals(route) {
   const inputs = planInputs();
   const warnings = requirements(inputs, drawnShape(inputs.depthFt)).warnings.map(w => w.text);
   if (!possible) warnings.push("Some legs point into a current your scoot speed can't beat.");
-  const depth = maxDepthFt();
+  const deepest = maxDepthFt();
+  const depth = inputs.depthIsManual || deepest != null ? inputs.depthFt : null;
   return html`
     <div class="results-grid">
       ${stat("Total distance", `${yards(route.totalFt)} yd`)}
       ${stat(`Scoot time at ${speedFtMin} ft/min`, `${fmt(route.totalStillMin)} min`, noteLine(withCurrent || ""))}
       ${stat("Turn around", `${fmt(route.turnMin)} min`, noteLine(`at stop ${trip.points.length - 1}`))}
-      ${stat("Max depth", depth == null ? "–" : `${fmt(depth)} ft`, noteLine(depthSource()))}
+      ${stat("Max depth", depth == null ? "–" : `${fmt(depth)} ft`, noteLine(depthNote(inputs, deepest)))}
     </div>
     ${warnings.map(text => html`<div class="warn">${text}</div>`)}`;
+}
+
+function depthNote({ depthIsManual, depthFt }, deepest) {
+  if (!depthIsManual) return depthSource();
+  if (deepest > depthFt) return html`<span class="depth-warn">a waypoint is ${fmt(deepest)} ft</span>`;
+  return "set in the Gear tab";
 }
 
 function depthSource() {

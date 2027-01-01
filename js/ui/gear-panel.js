@@ -1,7 +1,6 @@
 // Gear tab: rig, scooter and gas numbers, and what the dive needs against what you carry.
 import {
-  CYLINDERS,
-  cylinderById,
+  completePlan,
   DEFAULT_PLAN,
   FT_PER_MIN_PER_KNOT,
   gaugeReading,
@@ -10,67 +9,76 @@ import {
   requirements,
   TEXT_KEYS
 } from "../core/planner.js";
+import { cylinderName } from "../core/tanks.js";
 import { hourAtEntry } from "../forecast.js";
 import { $, html, nothing, render } from "../lib/dom.js";
 import { emit, on } from "../lib/events.js";
-import { fmt, gasName, yards } from "../lib/format.js";
+import { fmt, yards } from "../lib/format.js";
 import { hasRoute, isBoatDrop } from "../trip.js";
 import { drawnShape, maxDepthFt } from "../trip-route.js";
+import { initTankList, readTanks, setTanks } from "./tank-list.js";
 
 const MPH_PER_KNOT = 1.1508;
 const form = $("#plan-form");
-const isPreset = p => {
-  const c = cylinderById(p.cylId);
-  return c && sameCylinder(c, p);
-};
-const sameCylinder = (c, p) => Math.abs(c.cuft - p.cylCuft) < 0.5 && c.psi === +p.cylRatedPsi;
+let depthIsManual = false; // the diver typed a max depth, so it no longer follows the route
 
 // ---------- Form ----------
 /** The numbers in the form right now, in the shape of DEFAULT_PLAN. */
 export function planInputs() {
   const read = key => (TEXT_KEYS.includes(key) ? form[key].value : parseFloat(form[key].value) || 0);
-  return Object.fromEntries(Object.keys(DEFAULT_PLAN).map(key => [key, read(key)]));
+  const fields = Object.keys(DEFAULT_PLAN).filter(key => form[key]);
+  const inputs = Object.fromEntries(fields.map(key => [key, read(key)]));
+  return { ...inputs, depthFt: inputs.depthFt || deepestWaypointFt() || 0, depthIsManual, tanks: readTanks() };
 }
 
 /** Fills the form; anything missing gets its default. */
 export function setPlanInputs(inputs) {
-  const values = { ...DEFAULT_PLAN, ...inputs };
-  // Plans saved before the cylinder list, or a preset with edited numbers: match by size, else custom.
-  if (!isPreset(values)) values.cylId = CYLINDERS.find(c => sameCylinder(c, values))?.id || "custom";
-  offerGas(values.o2Pct);
-  for (const key of Object.keys(DEFAULT_PLAN)) form[key].value = values[key];
+  const values = completePlan(inputs);
+  for (const key of Object.keys(DEFAULT_PLAN)) if (form[key]) form[key].value = values[key];
+  depthIsManual = !!values.depthIsManual;
+  setTanks(values.tanks);
   syncForm();
   emit("inputs");
 }
 
-/** Adds a mix that isn't in the list, so a saved plan can still show it. */
-function offerGas(o2Pct) {
-  const known = [...form.o2Pct.options].some(option => +option.value === +o2Pct);
-  if (o2Pct && !known) form.o2Pct.add(new Option(gasName(o2Pct), o2Pct));
+// ---------- Max depth ----------
+/** Deepest waypoint of a drawn route, or null. An entry on its own isn't a dive yet. */
+function deepestWaypointFt() {
+  const depth = hasRoute() ? maxDepthFt() : null;
+  return depth == null ? null : Math.round(depth);
 }
 
-/** Shows the fields for the rig and reserve method (see the CSS), and locks a preset cylinder's size. */
+/** Keeps Max depth on the deepest waypoint, unless the diver set their own or is typing one. */
+function followRouteDepth() {
+  const typing = document.activeElement === form.depthFt && form.depthFt.value === "";
+  const deepest = deepestWaypointFt();
+  if (!depthIsManual && !typing && deepest != null) form.depthFt.value = deepest;
+}
+
+function useRouteDepth() {
+  depthIsManual = false;
+  emit("inputs");
+}
+
+function depthHint(depthFt) {
+  const deepest = deepestWaypointFt();
+  if (deepest == null) return nothing;
+  if (!depthIsManual) return "From your deepest waypoint. Type a depth to set your own.";
+  const reset = html`<button type="button" class="link-btn" @click=${useRouteDepth}>Use ${deepest} ft</button>`;
+  return deepest > depthFt
+    ? html`<span class="depth-warn">Your deepest waypoint is ${deepest} ft, deeper than this.</span> ${reset}`
+    : html`Set by you. Your deepest waypoint is ${deepest} ft. ${reset}`;
+}
+
+// ---------- Form behavior ----------
+/** Shows the fields for the rig and reserve method (see the CSS). */
 function syncForm() {
   const ccr = form.rig.value === "ccr";
   form.dataset.rig = form.rig.value;
   form.dataset.reserve = form.reserveMode.value;
-  form.dataset.stages = form.stageCount.value;
-  form.cylCuft.readOnly = form.cylRatedPsi.readOnly = form.cylId.value !== "custom";
-  $("#lbl-gas").textContent = ccr ? "Bailout gas" : "Gas";
-  $("#lbl-cyl").textContent = ccr ? "Bailout cylinder" : "Cylinder";
   $("#title-gas").textContent = ccr ? "Bailout" : "Gas";
   $("#title-reserve").textContent = ccr ? "Bailout plan" : "Reserve";
   $("#lbl-tow").textContent = ccr ? "Ride home (ft/min)" : "Tow speed (ft/min)";
-}
-
-function fillFromCylinder({ target }) {
-  const cylinder = cylinderById(target.value);
-  if (!cylinder) return;
-  if (target === form.stageCylId) form.stageStartPsi.value = cylinder.psi;
-  if (target === form.cylId) {
-    form.cylCuft.value = cylinder.cuft;
-    form.cylRatedPsi.value = form.startPsi.value = cylinder.psi;
-  }
 }
 
 function useForecastCurrent() {
@@ -81,23 +89,13 @@ function useForecastCurrent() {
 }
 
 export function initGearPanel() {
-  const options = cylinders => cylinders.map(c => html`<option value=${c.id}>${c.name}</option>`);
-  const singles = CYLINDERS.filter(c => !c.doubles);
-  const doubles = CYLINDERS.filter(c => c.doubles);
-  render(
-    html`
-      <optgroup label="Single">${options(singles)}</optgroup>
-      <optgroup label="Doubles">${options(doubles)}</optgroup>
-      <option value="custom">Custom…</option>`,
-    form.cylId
-  );
-  render(options(singles), form.stageCylId);
-
+  initTankList(() => form.rig.value === "ccr");
   form.oninput = e => {
-    fillFromCylinder(e);
+    if (e.target === form.depthFt) depthIsManual = form.depthFt.value !== "";
     syncForm();
     emit("inputs");
   };
+  form.depthFt.onblur = () => form.depthFt.value === "" && emit("inputs");
   $("#btn-use-current").onclick = useForecastCurrent;
   on("route inputs details forecast", update);
   setPlanInputs(DEFAULT_PLAN);
@@ -118,6 +116,7 @@ const minutes = min => (isFinite(min) ? `${fmt(min)} min` : "not possible");
 const cuft = volume => `${fmt(volume)} cu ft`;
 
 function update() {
+  followRouteDepth();
   const dive = plannedDive();
   const { inputs: p, gas, pool, ccr } = dive;
   const knots = p.dpvSpeedFtMin / FT_PER_MIN_PER_KNOT;
@@ -125,9 +124,10 @@ function update() {
     `${p.dpvSpeedFtMin} ft/min is about ${fmt(knots, 1)} kn or ${fmt(knots * MPH_PER_KNOT, 1)} mph.`;
   $("#reserve-sub").textContent = { bailout: "rebreather bailout", minGas: "min gas", fixed: "" }[gas.reserve.kind];
   $("#reserve-hint").textContent = reserveText(dive);
-  $("#stage-hint").textContent = pool.stages
-    ? `${pool.stages}x ${pool.stageName} add ${cuft(pool.stage)} to your ${cuft(pool.back)} ${ccr ? "bailout" : "back gas"}. ` +
-      `Gas is pooled; gauge readings assume you breathe the stage${pool.stages > 1 ? "s" : ""} first.`
+  render(depthHint(p.depthFt), $("#depth-hint"));
+  $("#gas-hint").textContent = pool.stageTanks.length
+    ? `${cuft(pool.back)} ${ccr ? "bailout" : "back gas"} plus ${cuft(pool.stage)} in stages. ` +
+      "Gauge readings assume you breathe the stages first."
     : "";
   render(results(dive), $("#plan-results"));
 }
@@ -138,6 +138,18 @@ function reserveText({ inputs: p, shape, gas: { reserve }, ccr }) {
   const depth = `${Math.round(shape.depthFt)} ft`;
   const solve = `${fmt(p.problemMin)} min`;
   const sac = `${fmt(p.stressSacCuftMin, 2)} cu ft/min`;
+  const { deco } = reserve;
+  if (deco) {
+    const who = ccr ? "One diver" : "Two divers on your gas";
+    const rest = shape.drift
+      ? `From there you ascend on ${deco.gas}.`
+      : `From there ${ccr ? "you're on" : "each diver is on their own"} ${deco.gas} for the ride home at ${fmt(reserve.rideDepthFt)} ft, ` +
+        `${fmt(p.towSpeedFtMin)} ft/min (${minutes(reserve.homeMin)} with the current).`;
+    return (
+      `${ccr ? "Bailout" : "Min gas"} to your first deco gas: ${solve} solving the problem at ${depth}, then up to the ` +
+      `${deco.gas} switch at ${deco.switchFt} ft. ${who} at ${sac}${ccr ? "" : " each"}. ${rest}`
+    );
+  }
   if (shape.drift) {
     return ccr
       ? `Boat drift dive: bail out at ${depth}, ${solve} to sort it out, then ascend straight to the surface. One diver at ${sac}.`
@@ -157,7 +169,7 @@ function sourceText({ inputs: p, shape }) {
   const depth = `${Math.round(shape.depthFt)} ft`;
   const time = `${fmt(shape.totalMin)} min`;
   if (shape.source === "route") {
-    const max = `max ${depth}${maxDepthFt() == null ? " (Max depth field)" : ""}`;
+    const max = `max ${depth}${depthIsManual || maxDepthFt() == null ? " (Max depth field)" : ""}`;
     const scooting = `${time} of scooting at ${fmt(shape.speedFtMin)} ft/min.`;
     return shape.drift
       ? `Your route from the boat drop: ${max}, ${scooting} Drift dive, so you can ascend anywhere.`
@@ -188,15 +200,13 @@ function results(dive) {
 }
 
 function cards({ inputs: p, shape, battery, gas, pool, ccr }) {
-  const cylinder = cylinderById(p.cylId)?.name || `${fmt(p.cylCuft, 1)} cu ft`;
-  const stages = `${pool.stages}x ${pool.stageName}`;
-  const carried = `you carry ${cuft(gas.haveCuft)}${pool.stages ? ` (${cylinder} + ${stages})` : ` in your ${cylinder}`}`;
+  const carried = `you carry ${cuft(gas.haveCuft)} (${[...pool.backTanks, ...pool.stageTanks].map(cylinderName).join(" + ") || "no back gas"})`;
   const gauge = volume => gaugeReading(p, volume);
   const remaining = volume => (volume > 0 ? cuft(volume) : "Out of gas");
   const reserveAtEnd = `min gas is ${cuft(gas.endReserve)} (${gauge(gas.endReserve)})`;
 
   const needed = ccr
-    ? card("Bailout needed", cuft(gas.needCuft), `${carried}, ${gasName(p.o2Pct)}`, gas.ok)
+    ? card("Bailout needed", cuft(gas.needCuft), `${carried}`, gas.ok)
     : card("Gas needed", cuft(gas.needCuft), carried, gas.ok);
   const batteryNeeded = card(
     "Battery needed",
@@ -204,12 +214,23 @@ function cards({ inputs: p, shape, battery, gas, pool, ccr }) {
     `of ${fmt(battery.usableMin)} min usable (${fmt(battery.burnMin)} min burn, ${fmt(p.batteryReservePct)}% reserve)`,
     battery.ok
   );
-  if (ccr) return [needed, batteryNeeded];
+  const { deco } = gas.reserve;
+  const decoNeeded = deco
+    ? [
+        card(
+          "Deco gas needed",
+          cuft(deco.needCuft),
+          `per diver from the ${deco.switchFt} ft switch, before any stops; you carry ${cuft(deco.haveCuft)} you can breathe there`,
+          deco.ok
+        )
+      ]
+    : [];
+  if (ccr) return [needed, batteryNeeded, ...decoNeeded];
 
   const endOk = gas.endCuft >= gas.endReserve;
   if (shape.drift && gas.reserve.kind !== "fixed") {
     const note = gas.endCuft > 0 ? `${gauge(gas.endCuft)}; ${reserveAtEnd}` : "before the planned end";
-    return [needed, batteryNeeded, card("At the end of the dive", remaining(gas.endCuft), note, endOk)];
+    return [needed, batteryNeeded, card("At the end of the dive", remaining(gas.endCuft), note, endOk), ...decoNeeded];
   }
   const minGasThere = `min gas there is ${cuft(gas.reserve.cuft)} (${gauge(gas.reserve.cuft)})`;
   return [
@@ -226,14 +247,16 @@ function cards({ inputs: p, shape, battery, gas, pool, ccr }) {
       remaining(gas.endCuft),
       gas.endCuft > 0 ? gauge(gas.endCuft) : "before you get back",
       endOk
-    )
+    ),
+    ...decoNeeded
   ];
 }
 
 function tableRows({ inputs: p, shape, gas, ccr }) {
   const depth = `${Math.round(shape.depthFt)} ft`;
   const volume = v => `${cuft(v)} (${gaugeReading(p, v)})`;
-  const reserveName = ccr ? "Bailout" : "Min gas";
+  const { deco } = gas.reserve;
+  const reserveName = `${ccr ? "Bailout" : "Min gas"}${deco ? ` to ${deco.switchFt} ft (${deco.gas})` : ""}`;
   const drift = shape.drift && gas.reserve.kind !== "fixed";
   const toFar = drift ? "" : `, ${cuft(gas.toFarCuft)} to the farthest point`;
   const use = ccr
@@ -242,14 +265,17 @@ function tableRows({ inputs: p, shape, gas, ccr }) {
   if (drift) {
     return [
       use,
-      row(`${reserveName} (direct ascent from ${depth})`, `${volume(gas.reserve.cuft)}, the same anywhere on the dive`)
+      row(
+        deco ? reserveName : `${reserveName} (direct ascent from ${depth})`,
+        `${volume(gas.reserve.cuft)}, the same anywhere on the dive`
+      )
     ];
   }
   const kickSpeed = groundSpeeds(p.swimSpeedFtMin, p.currentKn, p.currentMode).back;
   const kickMin = kickSpeed > 0 ? shape.outFt / kickSpeed : Infinity;
   return [
     use,
-    row(`${reserveName} for the farthest point`, volume(gas.reserve.cuft)),
+    row(deco ? reserveName : `${reserveName} for the farthest point`, volume(gas.reserve.cuft)),
     ccr ? nothing : row("Reserve back at the exit", volume(gas.endReserve)),
     row(
       "Kick home alone from the farthest point",

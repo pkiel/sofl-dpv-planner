@@ -17,16 +17,16 @@ export function routeOptions() {
 
 export const routeLegs = () => buildLegs(trip.points, routeOptions());
 
-/** Deepest known depth on the route in feet, or null. */
+/** Deepest waypoint on the route in feet, or null. */
 export function maxDepthFt() {
   const depths = trip.points.map(p => detailsOf(p).depth).filter(d => d != null);
   return depths.length ? Math.max(...depths) : null;
 }
 
-/** The drawn route as requirements() takes it, using fallbackDepthFt until depths have loaded. */
-export const drawnShape = fallbackDepthFt =>
+/** The drawn route as requirements() takes it, planned to depthFt. */
+export const drawnShape = depthFt =>
   routeShape(trip.points, routeLegs(), {
     ...routeOptions(),
     drift: isBoatDrop(),
-    depthFt: maxDepthFt() ?? fallbackDepthFt
+    depthFt
   });

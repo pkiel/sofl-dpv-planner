@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="js/core/search.js">
   <link rel="modulepreload" href="js/core/sites.js">
   <link rel="modulepreload" href="js/core/suggest.js">
+  <link rel="modulepreload" href="js/core/tanks.js">
   <link rel="modulepreload" href="js/forecast.js">
   <link rel="modulepreload" href="js/lib/dom.js">
   <link rel="modulepreload" href="js/lib/events.js">
@@ -63,6 +64,7 @@
   <link rel="modulepreload" href="js/ui/site-picker.js">
   <link rel="modulepreload" href="js/ui/stops-panel.js">
   <link rel="modulepreload" href="js/ui/suggest-panel.js">
+  <link rel="modulepreload" href="js/ui/tank-list.js">
   <link rel="modulepreload" href="js/ui/toolbar.js">
   <link rel="modulepreload" href="js/vendor/leaflet.js">
   <link rel="modulepreload" href="js/vendor/lit-html.js">
@@ -275,12 +277,12 @@
             <div class="section-title">Dive</div>
             <div class="row">
               <div class="field"><label>Rig</label><select name="rig"><option value="oc">Open circuit</option><option value="ccr">CCR</option></select></div>
-              <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" max="200" step="1" title="Used when the route has no depths"></div>
+              <div class="field"><label>Max depth (ft)</label><input type="number" name="depthFt" min="5" step="1" title="Follows your deepest waypoint until you type your own. Clear it to follow again"></div>
               <div class="field"><label>Distance out (yd)</label><input type="number" name="plannedOutYd" min="0" step="50" title="Farthest point from shore, used when no route is drawn"></div>
-              <div class="field"><label id="lbl-gas">Gas</label><select name="o2Pct"><option value="21">Air</option><option value="32">EAN32</option><option value="36">EAN36</option><option value="50">EAN50</option></select></div>
               <div class="field ccr-only"><label>Setpoint (ppO2)</label><input type="number" name="setpoint" min="0.7" max="1.4" step="0.1"></div>
               <div class="field"><label>Max runtime</label><input type="number" name="maxRuntimeMin" min="0" step="1" title="Minutes, 0 = no limit"></div>
             </div>
+            <p class="hint" id="depth-hint"></p>
             <div class="section-title">Scooter</div>
             <div class="row">
               <div class="field"><label>Speed (ft/min)</label><input type="number" name="dpvSpeedFtMin" min="20" step="5"></div>
@@ -303,19 +305,15 @@
             </div>
             <button type="button" id="btn-use-current" class="btn ghost small">Use forecast current</button>
             <div class="section-title" id="title-gas">Gas</div>
-            <div class="row">
-              <div class="field wide"><label id="lbl-cyl">Cylinder</label><select name="cylId" id="cyl-select"></select></div>
-              <div class="field"><label>Capacity (cu ft)</label><input type="number" name="cylCuft" min="10" step="0.1"></div>
-              <div class="field"><label>Rated psi</label><input type="number" name="cylRatedPsi" min="1000" step="10"></div>
-              <div class="field"><label>Start psi</label><input type="number" name="startPsi" min="500" step="50"></div>
-              <div class="field oc-only"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05" title="Your normal relaxed SAC"></div>
+            <div id="tank-list" class="tank-list"></div>
+            <div class="actions-row tank-actions">
+              <button type="button" id="btn-add-stage" class="btn ghost small">Add stage</button>
+              <button type="button" id="btn-add-deco" class="btn ghost small">Add deco</button>
             </div>
-            <div class="row">
-              <div class="field"><label>Stages</label><select name="stageCount"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
-              <div class="field stage-only"><label>Stage cylinder</label><select name="stageCylId" id="stage-cyl-select"></select></div>
-              <div class="field stage-only"><label>Stage start psi</label><input type="number" name="stageStartPsi" min="500" step="50"></div>
+            <p class="hint" id="gas-hint"></p>
+            <div class="row oc-only">
+              <div class="field"><label>SAC (cu ft/min)</label><input type="number" name="sacCuftMin" min="0.2" step="0.05" title="Your normal relaxed SAC"></div>
             </div>
-            <p class="hint stage-only" id="stage-hint"></p>
             <div class="section-title"><span id="title-reserve">Reserve</span> <span class="muted" id="reserve-sub"></span></div>
             <div class="row">
               <div class="field wide oc-only"><label>Method</label><select name="reserveMode"><option value="gue">Min gas</option><option value="fixed">Fixed psi</option></select></div>
@@ -335,10 +333,6 @@
               <div class="field"><label>Emergency contact</label><input name="emergency" placeholder="Name, phone"></div>
             </div>
             <div class="field gear-notes"><label>Gear</label><textarea name="gearNotes" rows="2" placeholder="Sidemount AL80s, 3 mm, SMB and reel, backup light"></textarea></div>
-            <div class="section-title">Gases</div>
-            <div id="gas-list" class="gas-list"></div>
-            <datalist id="cyl-names"></datalist>
-            <button type="button" id="btn-add-gas" class="btn ghost small">Add gas</button>
             <div class="section-title deco-title">Deco</div>
             <div class="row">
               <div class="field"><label>GF low</label><input type="number" name="gfLow" min="10" max="100" step="5"></div>
@@ -346,7 +340,7 @@
               <div class="field"><label>Last stop (ft)</label><input type="number" name="lastStopFt" min="0" max="30" step="5"></div>
             </div>
             <div class="field"><label>Deco notes</label><input name="decoNotes" placeholder="Switch to EAN50 at 70 ft, 1 min deep stop"></div>
-            <p class="hint deco-hint">The planner does not plan or limit deco. Gases and deco settings here are carried onto your plan sheets for your buddy.</p>
+            <p class="hint deco-hint">The planner does not plan or limit deco. These settings are carried onto your plan sheets for your buddy.</p>
             <div class="actions-row">
               <button type="button" id="btn-save-defaults" class="btn">Save as my defaults</button>
               <span class="small muted">Saves the gear, scooter and gas numbers above too.</span>

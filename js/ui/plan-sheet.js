@@ -1,14 +1,8 @@
 // The printable plan sheet: one page a buddy can read, print or save as PDF.
 // Built only from a saved plan, so it works for your own plans, shared plans and share links.
-import {
-  cylinderById,
-  DEFAULT_PLAN,
-  gaugeReading,
-  manualShape,
-  maxOperatingDepth,
-  requirements
-} from "../core/planner.js";
+import { completePlan, gaugeReading, manualShape, requirements } from "../core/planner.js";
 import { buildLegs, routeShape } from "../core/route.js";
+import { cylinderName, maxOperatingDepth, switchDepthFt, useLabel } from "../core/tanks.js";
 import { html, nothing } from "../lib/dom.js";
 import { compass, fmt, gasName, heading, timeOfDay, yards } from "../lib/format.js";
 import { pointKey } from "../lib/geo.js";
@@ -30,8 +24,8 @@ export function planSheet(plan, { url = "" } = {}) {
       <div class="sheet-kpis">${keyNumbers(plan, dive).map(([label, value]) => html`<div><span>${label}</span><b>${value}</b></div>`)}</div>
       ${dive.legs ? routeSection(dive) : nothing}
       <div class="sheet-cols">
-        <section><h2>Gas and battery</h2>${facts(gasFacts(dive))}</section>
-        <section><h2>Diver</h2>${facts(diverFacts(dive.diver))}${gasTable(dive.diver)}</section>
+        <section><h2>Gas and battery</h2>${tankTable(dive)}${facts(gasFacts(dive))}</section>
+        <section><h2>Diver</h2>${facts(diverFacts(dive.diver))}</section>
       </div>
       ${forecastSection(plan.conditions || {})}
       <section class="sheet-notes"><h2>Notes</h2><div class="lines"><i></i><i></i><i></i></div></section>
@@ -44,12 +38,12 @@ export function planSheet(plan, { url = "" } = {}) {
 /** Everything the sheet shows, worked out from the saved plan. */
 function readPlan(plan) {
   const { route = {}, diver = {}, ...saved } = plan.inputs || {};
-  const inputs = { ...DEFAULT_PLAN, ...saved };
+  const inputs = completePlan(saved, diver.gases);
   const { points = [], names = {}, stops = [], returnMode = "retrace" } = route;
   const speedFtMin = route.speedFtMin || 100;
   const drift = route.start === "boat"; // plain min gas for a direct ascent, no tow home
   const depths = stops.map(s => s.depth).filter(d => d != null);
-  const depthFt = depths.length ? Math.max(...depths) : inputs.depthFt;
+  const depthFt = depths.length && !inputs.depthIsManual ? Math.max(...depths) : inputs.depthFt;
   const legs = points.length > 1 ? buildLegs(points, { speedFtMin, returnMode }) : null;
   const shape = legs ? routeShape(points, legs, { speedFtMin, depthFt, drift }) : manualShape({ ...inputs, drift });
   const nameOf = p => p && names[pointKey(p)];
@@ -136,17 +130,16 @@ const facts = pairs => html`
     <tbody>${pairs.filter(([, value]) => value).map(([label, value]) => html`<tr><td>${label}</td><td>${value}</td></tr>`)}</tbody>
   </table>`;
 
-function gasFacts({ inputs: p, shape, depthFt, needs: { ccr, battery, gas, pool } }) {
-  const cylinder = cylinderById(p.cylId)?.name || `${Math.round(p.cylCuft * 10) / 10} cu ft @ ${p.cylRatedPsi} psi`;
-  const stages = pool.stages
-    ? ` + ${pool.stages}x ${pool.stageName} at ${fmt(p.stageStartPsi)} psi (${fmt(pool.total)} cu ft total)`
-    : "";
-  const mod = p.o2Pct > 21 ? `, MOD ${fmt(maxOperatingDepth(p.o2Pct))} ft` : "";
+function gasFacts({ inputs: p, shape, depthFt, needs: { ccr, battery, gas } }) {
+  const { deco } = gas.reserve;
   return [
     ["Rig", ccr ? `Rebreather, setpoint ${fmt(p.setpoint, 1)}` : "Open circuit"],
-    [ccr ? "Bailout gas" : "Gas", gasName(p.o2Pct) + mod],
-    [ccr ? "Bailout cylinder" : "Cylinder", `${cylinder}, start ${fmt(p.startPsi)} psi${stages}`],
     [ccr ? "Bailout needed" : "Reserve", reserveFact(p, shape, depthFt, gas)],
+    [
+      "Deco gas needed",
+      deco &&
+        `${fmt(deco.needCuft)} of ${fmt(deco.haveCuft)} cu ft per diver from ${fmt(deco.switchFt)} ft, before any stops`
+    ],
     ["SAC", !ccr && `${fmt(p.sacCuftMin, 2)} cu ft/min, stressed ${fmt(p.stressSacCuftMin, 2)}`],
     ["Gas use at depth", !ccr && `${fmt(gas.usePerMin, 2)} cu ft/min`],
     ["Battery", `needs ${fmt(battery.needMin)} of ${fmt(battery.usableMin)} usable min`],
@@ -160,6 +153,12 @@ function gasFacts({ inputs: p, shape, depthFt, needs: { ccr, battery, gas, pool 
 function reserveFact(p, shape, depthFt, { reserve, endReserve }) {
   if (reserve.kind === "fixed") return `${fmt(p.reservePsi)} psi`;
   const amount = `${fmt(reserve.cuft)} cu ft (${gaugeReading(p, reserve.cuft)})`;
+  if (reserve.deco) {
+    const from = shape.drift ? "" : ` at the farthest point (${yards(shape.outFt)} yd)`;
+    const { gas, switchFt } = reserve.deco;
+    const then = shape.drift ? "" : `, then home on ${gas} at ${fmt(reserve.rideDepthFt)} ft`;
+    return `${amount}${from}, from ${fmt(depthFt)} ft to the ${gas} switch at ${fmt(switchFt)} ft${then}`;
+  }
   if (shape.drift) return `${amount}, min gas for a direct ascent from ${fmt(depthFt)} ft (boat drift dive)`;
   const out = `${yards(shape.outFt)} yd`;
   const rideDepth = `${fmt(p.bailoutDepthFt)} ft`;
@@ -181,15 +180,20 @@ function diverFacts({ scooter, gearNotes, buddy, emergency, deco = {} }) {
   ];
 }
 
-function gasTable({ gases = [] }) {
-  const named = gases.filter(g => g.name || g.o2);
-  if (!named.length) return nothing;
-  const row = g => html`
-    <tr><td>${g.name || gasName(g.o2)}</td><td>${fmt(g.o2)}/${fmt(g.he)}</td><td>${g.cyl}</td><td>${g.role}</td></tr>`;
+/** Every cylinder carried, with its use from the Gear tab. */
+function tankTable({ inputs: { tanks }, needs: { ccr } }) {
+  const row = t => html`
+    <tr>
+      <td><b>${gasName(t.o2, t.he)}</b></td>
+      <td>${useLabel(t.use, ccr)}</td>
+      <td>${cylinderName(t)}</td>
+      <td>${fmt(t.startPsi)}</td>
+      <td>${fmt(t.use === "deco" ? switchDepthFt(t.o2) : Math.floor(maxOperatingDepth(t.o2)))} ft</td>
+    </tr>`;
   return html`
     <table class="sheet-table gases">
-      <thead><tr><th>Gas</th><th>Mix</th><th>Cylinder</th><th>Use</th></tr></thead>
-      <tbody>${named.map(row)}</tbody>
+      <thead><tr><th>Gas</th><th>Use</th><th>Cylinder</th><th>Start psi</th><th>MOD</th></tr></thead>
+      <tbody>${tanks.map(row)}</tbody>
     </table>`;
 }
 
