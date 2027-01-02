@@ -21,7 +21,7 @@ The default page: plans scooter (DPV) beach dives in South Florida.
 
 Everything runs on free tiers: GitHub Pages (hosting), Supabase Free (logins and database), and keyless public data APIs.
 
-With `js/config.js` left empty the site runs in **demo mode**: no login, plans saved in the browser only. That's handy for trying it before Supabase is set up.
+With `shared/config.js` left empty the site runs in **demo mode**: no login, plans saved in the browser only. That's handy for trying it before Supabase is set up.
 
 ## Setup (about 20 minutes)
 
@@ -31,7 +31,7 @@ With `js/config.js` left empty the site runs in **demo mode**: no login, plans s
    It creates the plans table, the invite-code table, the rule that blocks sign-ups without a valid code, and a first code, `reef-crew`.
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled and **Confirm email** turned on.
 4. **Authentication → URL Configuration**: set **Site URL** to your site address, for example `https://dive.patrickmkiel.com`, and add the same address under **Redirect URLs**.
-5. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key** into `js/config.js`. The anon key is meant to be public; row-level security keeps each user's data private.
+5. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key** into `shared/config.js`. The anon key is meant to be public; row-level security keeps each user's data private.
 
 ### 2. GitHub Pages (hosting)
 1. The code lives in `pkiel/sofl-dpv-planner`. GitHub Pages on a free account needs the repo to be public (Settings → General → Danger Zone → Change visibility). Nothing secret is in the code.
@@ -51,7 +51,7 @@ Google users still need an invite code: after their first Google sign-in, the si
 4. Copy the **Client ID** and **Client secret** into Supabase **Authentication → Sign In / Providers → Google**, turn it on, and save. The client secret goes only into Supabase, never into the site code.
 
 ### 5. Street View inside the page (optional)
-Without a key, Street View opens in a new tab. To show it inside the page, create a **Maps Embed API** key in Google Cloud (the Embed API has no per-use charge, but Google requires a billing account on the project), restrict it to `https://dive.patrickmkiel.com/*`, and paste it into `GOOGLE_MAPS_EMBED_KEY` in `js/config.js`.
+Without a key, Street View opens in a new tab. To show it inside the page, create a **Maps Embed API** key in Google Cloud (the Embed API has no per-use charge, but Google requires a billing account on the project), restrict it to `https://dive.patrickmkiel.com/*`, and paste it into `GOOGLE_MAPS_EMBED_KEY` in `shared/config.js`.
 
 ### 6. Dive-window email alerts (optional, free)
 Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks every diver's sites with the same rules as the Conditions tab and sends the emails through [Resend](https://resend.com) (free: 3,000 emails a month, 100 a day). A `pg_cron` job calls it just after midnight Florida time. No password or key goes into GitHub: the only secret is a send-only Resend key, kept in Supabase's Edge Function secrets.
@@ -62,7 +62,7 @@ Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks
 4. **Schedule.** Re-run `supabase/schema.sql` in the SQL Editor. Section 11 makes the settings table and section 12 schedules the nightly call.
 5. **Test.** On the function's page, open **Test**, choose the **service role / secret** key, and send the body `{"dry_run": true, "force": true}` to see the emails it would send, or `{"force": true, "only_email": "you@example.com"}` to get a real one.
 
-To change the function's code, edit `scripts/alerts/` or the rules in `js/core/`, run `npm install && npm run build:alerts`, and paste the new `index.ts` again.
+To change the function's code, edit `tools/dpv/alerts/` or the rules in `tools/dpv/core/`, run `npm install && npm run build:alerts`, and paste the new `index.ts` again.
 
 ## Giving people access
 - **Google:** people who sign in with Google are asked for the invite code once. If they came through your invite link it's filled in for them.
@@ -89,39 +89,58 @@ To change the function's code, edit `scripts/alerts/` or the rules in `js/core/`
 - Open-Meteo is free for non-commercial use. If you ever charge for the site, switch to their paid API plan.
 
 ## Wreck data
-The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json`: every wreck on NOAA's nautical charts plus NOAA's named historic wrecks (AWOIS) between Miami-Dade and Martin County. To add or name a wreck that's missing, put it in `data/wrecks_extra.json` like this and run `python3 scripts/build_wrecks.py`:
+The map combines FWC's artificial reef list (loaded live) with `tools/dpv/data/wrecks.json`: every wreck on NOAA's nautical charts plus NOAA's named historic wrecks (AWOIS) between Miami-Dade and Martin County. To add or name a wreck that's missing, put it in `tools/dpv/data/wrecks_extra.json` like this and run `python3 tools/dpv/scripts/build_wrecks.py`:
 ```json
 [{ "name": "Example wreck", "lat": 26.30000, "lon": -80.05000, "depthFt": 170, "notes": "Freighter, sank 1987" }]
 ```
 `reliefFt`, `category` (the line under the name), `source` and `details` are optional. `details` is a list of paragraphs the popup keeps behind "History and layout".
 
-`data/miami_dade_reefs.json` adds the sites in [Miami-Dade County's reef catalog](https://www.miamidade.gov/resources/environment/documents/artificial-reef-catalog.pdf) (November 2025) that FWC's list leaves out. The county gives positions in degrees and decimal minutes; the file holds decimal degrees. `type` is `Vessel` for wrecks, or the material for artificial reefs. `corrections` holds the county positions and depths that replace FWC's where the two disagree by more than 50 m, matched on FWC's `DeployID`.
+`tools/dpv/data/miami_dade_reefs.json` adds the sites in [Miami-Dade County's reef catalog](https://www.miamidade.gov/resources/environment/documents/artificial-reef-catalog.pdf) (November 2025) that FWC's list leaves out. The county gives positions in degrees and decimal minutes; the file holds decimal degrees. `type` is `Vessel` for wrecks, or the material for artificial reefs. `corrections` holds the county positions and depths that replace FWC's where the two disagree by more than 50 m, matched on FWC's `DeployID`.
 
 ## Code
-Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHub Pages serves the repo as it is, so a change to a file in `js/` or `css/` is live once it's on `main`.
+Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHub Pages serves the repo as it is, so a change is live once it's on `main`.
 
-- `index.html`, `css/style.css`: the page
-- `js/app.js`: sign-in, shared plans, then the tool in the address
-- `js/core/tools.js`: the list of tools, with the steps for adding one. `js/ui/tool-menu.js` is the waffle menu that switches between them
-- `js/tools/`: one file per tool that starts it. `dpv.js` is the DPV Dive Planner and handles links from alert emails
-- `js/trip.js`: the dive being planned (entry, stops, names). `js/trip-actions.js` is the only place that changes it
-- `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `tanks.js` (cylinders, mixes, MODs), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `coordinates.js`, `sites.js` (dive sites; edit freely)
-- `js/services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`, `store.js` (Supabase accounts and plans, or this browser in demo mode)
-- `js/map/`: the Leaflet map, markers, route line and Measure
-- `js/ui/`: one file per panel or dialog
-- `js/lib/`: small shared helpers
-- `js/vendor/`: open source libraries, bundled into the repo so the site doesn't depend on a CDN: [Leaflet](https://leafletjs.com) (map), [lit-html](https://lit.dev) (screens), [SortableJS](https://sortablejs.github.io/Sortable/) (dragging stops) and [supabase-js](https://github.com/supabase/supabase-js) (accounts)
-- `scripts/alerts/`: nightly email alerts, built into `supabase/functions/dive-alerts/index.ts`
-- `scripts/build_*.py`: rebuild the files in `data/`
-- `supabase/schema.sql`: database setup
+Each tool has its own folder, and anything more than one tool uses is in `shared/`. Tools import from `shared/`, never from each other.
 
-Panels don't call each other. An action changes the trip and announces it (`js/lib/events.js`), and each panel redraws itself.
+```
+index.html          the page: sign-in, header and a container for each tool
+shared/             used by every tool
+  app.js            starts the site: sign-in, shared plans, then the tool in the address
+  tools.js          the list of tools, with the steps for adding one
+  config.js         Supabase and Google keys
+  style.css         base styles, header, sign-in, dialogs
+  core/             gas mixes and cylinders, the min gas formula
+  lib/              small helpers
+  services/         store.js: accounts and saved data
+  ui/               sign-in and the waffle menu
+  vendor/           open source libraries
+tools/
+  dpv/              DPV Dive Planner
+  deco/             Deco Planner
+scripts/            builds shared/vendor and the preload list in index.html
+supabase/           database setup and the deployed email function
+```
+
+`shared/vendor/` holds the libraries, bundled into the repo so the site doesn't depend on a CDN: [Leaflet](https://leafletjs.com) (map), [lit-html](https://lit.dev) (screens), [SortableJS](https://sortablejs.github.io/Sortable/) (dragging stops) and [supabase-js](https://github.com/supabase/supabase-js) (accounts).
+
+### DPV Dive Planner (`tools/dpv/`)
+- `start.js`: starts every panel and handles links from alert emails. `dpv.css`: its styles
+- `trip.js`: the dive being planned (entry, stops, names). `trip-actions.js` is the only place that changes it
+- `core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `coordinates.js`, `sites.js` (dive sites; edit freely)
+- `services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`
+- `map/`: the Leaflet map, markers, route line and Measure
+- `ui/`: one file per panel or dialog
+- `alerts/`: nightly email alerts, built into `supabase/functions/dive-alerts/index.ts`
+- `tools/dpv/data/`: saved wrecks, reefs and parking. `scripts/build_*.py` rebuild them
+- `test/`
+
+Panels don't call each other. An action changes the trip and announces it (`shared/lib/events.js`), and each panel redraws itself.
 
 For development, run `npm install` once, then:
 - `npx serve` (or any static server) to open the site locally
 - `npm test` for the gas, route, dive-window and alert rules
 - `npm run lint` and `npm run format`
-- `npm run preloads` after adding, moving or removing a file in `js/`
+- `npm run preloads` after adding, moving or removing a module
 - `npm run build:vendor` after changing a library version in `package.json`
 - `npm run build:alerts` after changing the email alerts
 
@@ -130,12 +149,12 @@ For planning only. Forecast models, especially ocean current, can be wrong near 
 
 ## Parking and beach data
 
-Parking lots and the ocean shoreline for Miami Beach to Jupiter are saved in `data/parking.json`
+Parking lots and the ocean shoreline for Miami Beach to Jupiter are saved in `tools/dpv/data/parking.json`
 (from OpenStreetMap), because the free public Overpass servers are often down. Refresh it now and then with
-`python3 scripts/build_parking.py` (takes about 8 minutes). Outside that stretch the site asks Overpass live.
+`python3 tools/dpv/scripts/build_parking.py` (takes about 8 minutes). Outside that stretch the site asks Overpass live.
 
 Official city parking (Fort Lauderdale on-street zones and lots, Delray Beach lots, Miami Beach garages and lots)
-is in `data/parking_city.json`, built by `python3 scripts/build_city_parking.py`. ParkMobile and PayByPhone have
+is in `tools/dpv/data/parking_city.json`, built by `python3 tools/dpv/scripts/build_city_parking.py`. ParkMobile and PayByPhone have
 no public API, so city GIS data is the source for metered zones.
 
 Crew parking spots: "Park here" saves to the `parking_spots` table (section 10 of `supabase/schema.sql`), visible to

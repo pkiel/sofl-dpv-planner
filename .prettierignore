@@ -1,6 +1,6 @@
-js/vendor/
+shared/vendor/
 supabase/
-data/
+tools/dpv/data/
 index.html
 package-lock.json
 *.md
