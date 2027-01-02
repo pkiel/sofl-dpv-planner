@@ -5,79 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DPV Dive Planner · Kiel Dive Tools</title>
   <meta name="description" content="Dive planning tools. Plan scooter (DPV) dives in South Florida with live tides, wind, seas and current.">
-  <link rel="stylesheet" href="js/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="shared/vendor/leaflet/leaflet.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="shared/style.css">
+  <link rel="stylesheet" href="tools/dpv/dpv.css">
   <!-- preloads: npm run preloads -->
-  <link rel="modulepreload" href="js/app.js">
-  <link rel="modulepreload" href="js/config.js">
-  <link rel="modulepreload" href="js/controls.js">
-  <link rel="modulepreload" href="js/core/conditions.js">
-  <link rel="modulepreload" href="js/core/coordinates.js">
-  <link rel="modulepreload" href="js/core/dive-windows.js">
-  <link rel="modulepreload" href="js/core/place-kinds.js">
-  <link rel="modulepreload" href="js/core/planner.js">
-  <link rel="modulepreload" href="js/core/route.js">
-  <link rel="modulepreload" href="js/core/search.js">
-  <link rel="modulepreload" href="js/core/sites.js">
-  <link rel="modulepreload" href="js/core/sketch-frame.js">
-  <link rel="modulepreload" href="js/core/suggest.js">
-  <link rel="modulepreload" href="js/core/tanks.js">
-  <link rel="modulepreload" href="js/core/tools.js">
-  <link rel="modulepreload" href="js/forecast.js">
-  <link rel="modulepreload" href="js/lib/dom.js">
-  <link rel="modulepreload" href="js/lib/events.js">
-  <link rel="modulepreload" href="js/lib/format.js">
-  <link rel="modulepreload" href="js/lib/geo.js">
-  <link rel="modulepreload" href="js/lib/http.js">
-  <link rel="modulepreload" href="js/lib/storage.js">
-  <link rel="modulepreload" href="js/lib/time.js">
-  <link rel="modulepreload" href="js/map/map-clicks.js">
-  <link rel="modulepreload" href="js/map/map.js">
-  <link rel="modulepreload" href="js/map/measure.js">
-  <link rel="modulepreload" href="js/map/place-markers.js">
-  <link rel="modulepreload" href="js/map/route-layer.js">
-  <link rel="modulepreload" href="js/places.js">
-  <link rel="modulepreload" href="js/services/geocode.js">
-  <link rel="modulepreload" href="js/services/gis.js">
-  <link rel="modulepreload" href="js/services/map-image.js">
-  <link rel="modulepreload" href="js/services/parking.js">
-  <link rel="modulepreload" href="js/services/store.js">
-  <link rel="modulepreload" href="js/services/weather.js">
-  <link rel="modulepreload" href="js/tools/dpv.js">
-  <link rel="modulepreload" href="js/trip-actions.js">
-  <link rel="modulepreload" href="js/trip-route.js">
-  <link rel="modulepreload" href="js/trip.js">
-  <link rel="modulepreload" href="js/ui/alerts-dialog.js">
-  <link rel="modulepreload" href="js/ui/auth.js">
-  <link rel="modulepreload" href="js/ui/bottom-sheet.js">
-  <link rel="modulepreload" href="js/ui/conditions-panel.js">
-  <link rel="modulepreload" href="js/ui/coordinates.js">
-  <link rel="modulepreload" href="js/ui/entry-suggestions.js">
-  <link rel="modulepreload" href="js/ui/gear-panel.js">
-  <link rel="modulepreload" href="js/ui/login-scene.js">
-  <link rel="modulepreload" href="js/ui/parking-panel.js">
-  <link rel="modulepreload" href="js/ui/place-dialog.js">
-  <link rel="modulepreload" href="js/ui/plan-sheet.js">
-  <link rel="modulepreload" href="js/ui/profile.js">
-  <link rel="modulepreload" href="js/ui/route-card.js">
-  <link rel="modulepreload" href="js/ui/route-sketch.js">
-  <link rel="modulepreload" href="js/ui/saved-plans.js">
-  <link rel="modulepreload" href="js/ui/search-box.js">
-  <link rel="modulepreload" href="js/ui/share-dialog.js">
-  <link rel="modulepreload" href="js/ui/sheet-view.js">
-  <link rel="modulepreload" href="js/ui/shell.js">
-  <link rel="modulepreload" href="js/ui/site-picker.js">
-  <link rel="modulepreload" href="js/ui/stops-panel.js">
-  <link rel="modulepreload" href="js/ui/suggest-panel.js">
-  <link rel="modulepreload" href="js/ui/tank-list.js">
-  <link rel="modulepreload" href="js/ui/tool-menu.js">
-  <link rel="modulepreload" href="js/ui/toolbar.js">
-  <link rel="modulepreload" href="js/vendor/leaflet.js">
-  <link rel="modulepreload" href="js/vendor/lit-html.js">
-  <link rel="modulepreload" href="js/vendor/sortable.js">
+  <link rel="modulepreload" href="shared/app.js">
+  <link rel="modulepreload" href="shared/config.js">
+  <link rel="modulepreload" href="shared/core/min-gas.js">
+  <link rel="modulepreload" href="shared/core/tanks.js">
+  <link rel="modulepreload" href="shared/lib/dom.js">
+  <link rel="modulepreload" href="shared/lib/events.js">
+  <link rel="modulepreload" href="shared/lib/format.js">
+  <link rel="modulepreload" href="shared/lib/geo.js">
+  <link rel="modulepreload" href="shared/lib/http.js">
+  <link rel="modulepreload" href="shared/lib/storage.js">
+  <link rel="modulepreload" href="shared/lib/time.js">
+  <link rel="modulepreload" href="shared/services/store.js">
+  <link rel="modulepreload" href="shared/tools.js">
+  <link rel="modulepreload" href="shared/ui/auth.js">
+  <link rel="modulepreload" href="shared/ui/login-scene.js">
+  <link rel="modulepreload" href="shared/ui/tool-menu.js">
+  <link rel="modulepreload" href="shared/vendor/leaflet.js">
+  <link rel="modulepreload" href="shared/vendor/lit-html.js">
+  <link rel="modulepreload" href="shared/vendor/sortable.js">
+  <link rel="modulepreload" href="tools/dpv/controls.js">
+  <link rel="modulepreload" href="tools/dpv/core/conditions.js">
+  <link rel="modulepreload" href="tools/dpv/core/coordinates.js">
+  <link rel="modulepreload" href="tools/dpv/core/dive-windows.js">
+  <link rel="modulepreload" href="tools/dpv/core/place-kinds.js">
+  <link rel="modulepreload" href="tools/dpv/core/planner.js">
+  <link rel="modulepreload" href="tools/dpv/core/route.js">
+  <link rel="modulepreload" href="tools/dpv/core/search.js">
+  <link rel="modulepreload" href="tools/dpv/core/sites.js">
+  <link rel="modulepreload" href="tools/dpv/core/sketch-frame.js">
+  <link rel="modulepreload" href="tools/dpv/core/suggest.js">
+  <link rel="modulepreload" href="tools/dpv/forecast.js">
+  <link rel="modulepreload" href="tools/dpv/map/map-clicks.js">
+  <link rel="modulepreload" href="tools/dpv/map/map.js">
+  <link rel="modulepreload" href="tools/dpv/map/measure.js">
+  <link rel="modulepreload" href="tools/dpv/map/place-markers.js">
+  <link rel="modulepreload" href="tools/dpv/map/route-layer.js">
+  <link rel="modulepreload" href="tools/dpv/places.js">
+  <link rel="modulepreload" href="tools/dpv/services/geocode.js">
+  <link rel="modulepreload" href="tools/dpv/services/gis.js">
+  <link rel="modulepreload" href="tools/dpv/services/map-image.js">
+  <link rel="modulepreload" href="tools/dpv/services/parking.js">
+  <link rel="modulepreload" href="tools/dpv/services/weather.js">
+  <link rel="modulepreload" href="tools/dpv/start.js">
+  <link rel="modulepreload" href="tools/dpv/trip-actions.js">
+  <link rel="modulepreload" href="tools/dpv/trip-route.js">
+  <link rel="modulepreload" href="tools/dpv/trip.js">
+  <link rel="modulepreload" href="tools/dpv/ui/alerts-dialog.js">
+  <link rel="modulepreload" href="tools/dpv/ui/bottom-sheet.js">
+  <link rel="modulepreload" href="tools/dpv/ui/conditions-panel.js">
+  <link rel="modulepreload" href="tools/dpv/ui/coordinates.js">
+  <link rel="modulepreload" href="tools/dpv/ui/entry-suggestions.js">
+  <link rel="modulepreload" href="tools/dpv/ui/gear-panel.js">
+  <link rel="modulepreload" href="tools/dpv/ui/parking-panel.js">
+  <link rel="modulepreload" href="tools/dpv/ui/place-dialog.js">
+  <link rel="modulepreload" href="tools/dpv/ui/plan-sheet.js">
+  <link rel="modulepreload" href="tools/dpv/ui/profile.js">
+  <link rel="modulepreload" href="tools/dpv/ui/route-card.js">
+  <link rel="modulepreload" href="tools/dpv/ui/route-sketch.js">
+  <link rel="modulepreload" href="tools/dpv/ui/saved-plans.js">
+  <link rel="modulepreload" href="tools/dpv/ui/search-box.js">
+  <link rel="modulepreload" href="tools/dpv/ui/share-dialog.js">
+  <link rel="modulepreload" href="tools/dpv/ui/sheet-view.js">
+  <link rel="modulepreload" href="tools/dpv/ui/shell.js">
+  <link rel="modulepreload" href="tools/dpv/ui/site-picker.js">
+  <link rel="modulepreload" href="tools/dpv/ui/stops-panel.js">
+  <link rel="modulepreload" href="tools/dpv/ui/suggest-panel.js">
+  <link rel="modulepreload" href="tools/dpv/ui/tank-list.js">
+  <link rel="modulepreload" href="tools/dpv/ui/toolbar.js">
   <!-- /preloads -->
 </head>
 <body>
@@ -109,7 +111,7 @@
   </header>
 
   <div id="demo-banner" class="banner hidden">
-    Demo mode: no login is set up yet, so plans are saved only in this browser. Add your Supabase keys in <code>js/config.js</code> to turn on accounts.
+    Demo mode: no login is set up yet, so plans are saved only in this browser. Add your Supabase keys in <code>shared/config.js</code> to turn on accounts.
   </div>
 
   <!-- ===== Auth ===== -->
@@ -189,7 +191,7 @@
   </main>
 
   <!-- ===== App ===== -->
-  <!-- One <main> per tool (js/core/tools.js); js/ui/tool-menu.js shows one at a time -->
+  <!-- One <main> per tool (shared/tools.js); shared/ui/tool-menu.js shows one at a time -->
   <div id="app-view" class="hidden">
   <main id="tool-dpv" class="workspace tool-page hidden">
     <aside class="panel" id="panel">
@@ -435,6 +437,7 @@
       <div id="flash" class="flash"></div>
     </section>
   </main>
+  <main id="tool-deco" class="tool-page hidden"></main>
   </div>
 
   <!-- ===== Plan sheet (print / PDF, and share links) ===== -->
@@ -542,6 +545,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="shared/app.js"></script>
 </body>
 </html>

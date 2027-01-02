@@ -1,10 +1,10 @@
-// Bundles the open-source libraries the site uses into js/vendor/, so GitHub Pages can serve them
+// Bundles the open-source libraries the site uses into shared/vendor/, so GitHub Pages can serve them
 // without a build step and the site doesn't depend on a CDN. Versions come from package.json.
 //   npm install && npm run build:vendor
 import { build } from "esbuild";
 import { cp, readFile, rm } from "node:fs/promises";
 
-const OUT = "js/vendor";
+const OUT = "shared/vendor";
 const LIBRARIES = {
   "leaflet.js": { package: "leaflet", code: `export * from "leaflet/dist/leaflet-src.esm.js";` },
   "lit-html.js": {
