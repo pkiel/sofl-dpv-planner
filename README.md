@@ -1,6 +1,10 @@
-# SoFlo DPV Dive Planner
+# Kiel Dive Tools
 
-A free, static web app for planning scooter (DPV) beach dives in South Florida.
+A free, static website of dive planning tools. Switch between them with the waffle menu in the header.
+
+## DPV Dive Planner
+
+The default page: plans scooter (DPV) beach dives in South Florida.
 
 - **Conditions:** live NOAA tide predictions, Open-Meteo wind, seas, swell, water temperature and ocean current, NWS alerts, and a Good / Fair / Poor call for your entry time.
 - **Dive plan:** shows what your route (or a planned distance out) needs in gas, battery and bailout, against what you carry. It doesn't cap the dive at a turn point and doesn't plan deco. It also shows how long a kick home would take if the scooter dies at the farthest point.
@@ -39,7 +43,7 @@ With `js/config.js` left empty the site runs in **demo mode**: no login, plans s
 
 ### 4. Google sign-in (optional)
 Google users still need an invite code: after their first Google sign-in, the site asks for the code before they can use it.
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (any name, e.g. "Dive Planner").
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (any name, e.g. "Kiel Dive Tools").
 2. Open **APIs & Services → OAuth consent screen** (also called Google Auth Platform). Choose **External**, fill in the app name and your email, and add `patrickmkiel.com` as an authorized domain. Under **Audience**, click **Publish app** so anyone can sign in, not only test users. The basic email and profile scopes don't need Google review.
 3. Go to **Credentials → Create credentials → OAuth client ID**, type **Web application**.
    - Authorized JavaScript origins: `https://dive.patrickmkiel.com`
@@ -54,7 +58,7 @@ Everything runs inside Supabase: a Supabase Edge Function (`dive-alerts`) checks
 
 1. **Resend.** Sign up at resend.com. Under **Domains**, add `patrickmkiel.com` and add the DNS records it shows at your domain registrar (they sit on a `send` subdomain and don't touch your site). Then under **API Keys**, create a key with **Sending access** only, limited to that domain. Until the domain is verified, Resend only delivers to your own sign-up address.
 2. **Deploy the function.** Supabase **Edge Functions → Deploy a new function → Via Editor**, name it `dive-alerts`, replace the sample with the whole of `supabase/functions/dive-alerts/index.ts`, and click **Deploy**. On the function's page, turn **off** "Enforce JWT verification" (the nightly job calls it without a key; without the project's secret key the function can only do the normal once-a-night run).
-3. **Secrets.** **Edge Functions → Secrets**: add `RESEND_API_KEY` (the Resend key). Emails come from `Dive Planner <alerts@patrickmkiel.com>`; add `MAIL_FROM` only to change that. Supabase already gives the function its own URL and database key.
+3. **Secrets.** **Edge Functions → Secrets**: add `RESEND_API_KEY` (the Resend key). Emails come from `Kiel Dive Tools <alerts@patrickmkiel.com>`; add `MAIL_FROM` only to change that. Supabase already gives the function its own URL and database key.
 4. **Schedule.** Re-run `supabase/schema.sql` in the SQL Editor. Section 11 makes the settings table and section 12 schedules the nightly call.
 5. **Test.** On the function's page, open **Test**, choose the **service role / secret** key, and send the body `{"dry_run": true, "force": true}` to see the emails it would send, or `{"force": true, "only_email": "you@example.com"}` to get a real one.
 
@@ -97,7 +101,9 @@ The map combines FWC's artificial reef list (loaded live) with `data/wrecks.json
 Plain JavaScript modules, HTML and CSS. The site itself has no build step: GitHub Pages serves the repo as it is, so a change to a file in `js/` or `css/` is live once it's on `main`.
 
 - `index.html`, `css/style.css`: the page
-- `js/app.js`: starts everything and handles links from emails
+- `js/app.js`: sign-in, shared plans, then the tool in the address
+- `js/core/tools.js`: the list of tools, with the steps for adding one. `js/ui/tool-menu.js` is the waffle menu that switches between them
+- `js/tools/`: one file per tool that starts it. `dpv.js` is the DPV Dive Planner and handles links from alert emails
 - `js/trip.js`: the dive being planned (entry, stops, names). `js/trip-actions.js` is the only place that changes it
 - `js/core/`: pure math and rules, no page or network. `planner.js` (gas, battery, bailout), `tanks.js` (cylinders, mixes, MODs), `route.js` (legs, headings, best order), `conditions.js` (Good / Fair / Poor), `dive-windows.js` (best days), `suggest.js`, `search.js`, `coordinates.js`, `sites.js` (dive sites; edit freely)
 - `js/services/`: everything that talks to a server. `weather.js` (NOAA, Open-Meteo, NWS), `gis.js` (depth, reefs, corals), `parking.js`, `geocode.js`, `store.js` (Supabase accounts and plans, or this browser in demo mode)

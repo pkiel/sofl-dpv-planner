@@ -10,7 +10,7 @@ const FLICK_PX_PER_MS = 0.5;
 
 const panel = $("#panel");
 const handle = $("#sheet-handle");
-const zone = $("#app-view");
+const zone = $("#tool-dpv");
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 let current = "half";

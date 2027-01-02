@@ -1,4 +1,4 @@
--- SoFlo DPV Dive Planner: run this once in Supabase -> SQL Editor -> New query.
+-- Kiel Dive Tools: run this once in Supabase -> SQL Editor -> New query.
 
 -- Safe to run more than once. Re-run the whole file after pulling updates.
 

@@ -11,7 +11,7 @@ const message = $("#auth-msg");
 let linkType = new URLSearchParams(location.hash.slice(1)).get("type");
 const invite = new URLSearchParams(location.search).get("invite") || "";
 
-let onReady; // starts the planner, once
+let onReady; // opens the tools, once
 let started = false;
 
 /** Shows the login scene until someone is signed in, then calls start(user) once. */
@@ -21,7 +21,7 @@ export async function signInThen(start) {
   if (store.demoMode) {
     show($("#demo-banner"));
     show($("#btn-signout"), false);
-    return openPlanner(await store.currentUser());
+    return openSite(await store.currentUser());
   }
   store.onAuthChange((event, user) => {
     if (event === "PASSWORD_RECOVERY") return showPane("setpw");
@@ -37,7 +37,7 @@ export async function signInThen(start) {
 /** Google accounts can sign in without an invite, so they redeem one before getting any further. */
 async function enterIfMember(user) {
   try {
-    if (await store.isMember()) return openPlanner(user);
+    if (await store.isMember()) return openSite(user);
     showPane("redeem");
     $("#redeem-email").textContent = user.email;
   } catch (err) {
@@ -46,7 +46,7 @@ async function enterIfMember(user) {
   }
 }
 
-async function openPlanner(user) {
+async function openSite(user) {
   if (started) return;
   started = true;
   if (!scene.classList.contains("hidden")) await playExit(scene);
@@ -54,6 +54,7 @@ async function openPlanner(user) {
   show(scene, false);
   show($("#app-view"));
   show($("#user-box"));
+  show($("#tools"));
   $("#user-email").textContent = user.user_metadata?.display_name || user.email;
   onReady(user);
 }
@@ -133,7 +134,7 @@ function wireForms() {
   onSubmit("redeem", async fields => {
     await store.redeemInvite(fields.invite);
     cleanUrl();
-    openPlanner(await store.currentUser());
+    openSite(await store.currentUser());
   });
 
   const signupInvite = $("#form-signup [name=invite]");
