@@ -1,4 +1,4 @@
-// Lists every module the page needs up front in index.html, so the browser fetches them all at once
+// Lists every module the default tool needs up front in index.html, so the browser fetches them all at once
 // instead of discovering them import by import. Run after adding, moving or removing a module:
 //   npm run preloads
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,9 +21,9 @@ function collect(file, found = new Set()) {
 
 /** index.html with an up-to-date preload list. */
 export function withPreloads(html) {
-  const links = [...collect(join(ROOT, "js/app.js"))]
-    .map(file => `  <link rel="modulepreload" href="${relative(ROOT, file)}">\n`)
-    .sort();
+  const found = collect(join(ROOT, "js/app.js"));
+  collect(join(ROOT, "js/tools/dpv.js"), found); // the default tool; the others load when they're opened
+  const links = [...found].map(file => `  <link rel="modulepreload" href="${relative(ROOT, file)}">\n`).sort();
   const [before, rest] = html.split(START);
   return `${before}${START}\n${links.join("")}  ${END}${rest.split(END)[1]}`;
 }

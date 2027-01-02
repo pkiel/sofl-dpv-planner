@@ -179,8 +179,81 @@ a.btn {
   letter-spacing: -0.01em;
 }
 .brand .mark {
+  flex: none;
   width: 26px;
   height: 26px;
+}
+.brand-name {
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#tool-name {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* Waffle menu (js/ui/tool-menu.js) */
+.tools {
+  position: relative;
+  margin: 0 auto 0 1.25rem;
+}
+#btn-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+#btn-tools svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.tool-menu {
+  position: absolute;
+  z-index: 1300; /* above the map, its search box and the phone sheet */
+  top: calc(100% + 0.5rem);
+  left: 0;
+  width: 300px;
+  padding: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+.tool-menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.tool-menu a:hover {
+  background: var(--line-2);
+  text-decoration: none;
+}
+.tool-menu a[aria-current="page"] {
+  background: var(--accent-soft);
+}
+.tool-menu a > span > * {
+  display: block;
+}
+.tool-menu svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app-view {
+  display: contents;
 }
 .user-box {
   display: flex;
@@ -1054,13 +1127,6 @@ body.auth-mode .banner {
   letter-spacing: 0.14em;
   color: #263a4b;
   font-size: 1.05rem;
-}
-.brand-sub {
-  font-size: 0.7rem;
-  letter-spacing: 0.22em;
-  color: #6b7a86;
-  margin-top: 0.3rem;
-  font-weight: 600;
 }
 .auth-foot {
   display: flex;
@@ -2352,6 +2418,20 @@ li.ret .leg-n {
   #user-email {
     display: none;
   }
+  .tools {
+    position: static;
+    margin: 0 auto;
+  }
+  .topbar {
+    position: relative;
+  }
+  .tool-menu {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: 360px;
+    margin: 0 auto;
+  }
   .workspace,
   body:has(#demo-banner:not(.hidden)) .workspace {
     display: block;
@@ -2360,6 +2440,12 @@ li.ret .leg-n {
     height: auto;
     min-height: 0;
     overflow: hidden;
+  }
+  /* The page itself doesn't scroll on phones, so tools without a map scroll on their own */
+  .tool-page:not(.workspace) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
   .mapzone {
     position: absolute;

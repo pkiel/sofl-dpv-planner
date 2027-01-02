@@ -27,7 +27,7 @@ function secretKeys() {
 }
 
 async function sendWithResend({ to, subject, text, html }) {
-  const from = env("MAIL_FROM") || "Dive Planner <alerts@patrickmkiel.com>";
+  const from = env("MAIL_FROM") || "Kiel Dive Tools <alerts@patrickmkiel.com>";
   const res = await fetch(env("RESEND_API_URL") || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
