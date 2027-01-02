@@ -21,8 +21,29 @@ const WHITE = "#ffffff";
 const LABEL_FILL = "#ededed";
 const GAS_FILL = { oxygen: "#cce6bf", nitrox: "#fce69e", trimix: "#dbd1ed" };
 
+const KEY_SIZE = 5.5;
+const KEY_MARK = 2.6; // half the size of the circle or diamond
+const KEY_GAP = 10;
+
+/** What the circles and diamonds on a page mean, centered at the bottom. Nothing for a mark the page doesn't have. */
+function markKey({ width, shapes }, smallBottle, largeBottle) {
+  const items = [
+    { type: "ellipse", text: `deco gas fits in ${smallBottle} cu ft` },
+    { type: "diamond", text: `needs more than ${largeBottle} cu ft` }
+  ].filter(({ type }) => shapes.some(s => s.type === type));
+  const itemW = ({ text }) => 2 * KEY_MARK + 2.5 + textWidth(text, KEY_SIZE);
+  let x = (width - items.reduce((sum, item) => sum + itemW(item), KEY_GAP * (items.length - 1))) / 2;
+  for (const item of items) {
+    const center = { cx: x + KEY_MARK, cy: MARGIN + KEY_SIZE * 0.36, rx: KEY_MARK, ry: KEY_MARK };
+    shapes.push({ type: item.type, ...center, stroke: BLACK, line: 0.45 });
+    const label = { text: item.text, size: KEY_SIZE, color: BLACK, align: "left" };
+    shapes.push({ type: "text", x: x + 2 * KEY_MARK + 2.5, y: MARGIN, ...label });
+    x += itemW(item) + KEY_GAP;
+  }
+}
+
 /** pages: [{ width, height, shapes }] for one table from pragmaticTables(). */
-function layoutTable({ header, footer, blocks, withGas }, { orientation, perPage }) {
+function layoutTable({ header, footer, blocks, withGas }, { orientation, perPage, smallBottle, largeBottle }) {
   const [width, height] = orientation === "landscape" ? [...A6].reverse() : A6;
   const columns = Math.max(...blocks.map(b => b.times.length));
   const mostRows = Math.max(...blocks.map(b => b.rows.length));
@@ -101,6 +122,7 @@ function layoutTable({ header, footer, blocks, withGas }, { orientation, perPage
     }
     y -= rowH * GAP_ROWS;
   }
+  for (const page of pages) markKey(page, smallBottle, largeBottle);
   return pages;
 }
 

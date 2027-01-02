@@ -115,6 +115,8 @@ test("the PDF has every page and correct offsets", () => {
   const plan = readSetup(setupFor(CCR, [{ depth: 100, minutes: 20 }]));
   const pages = layoutCards(pragmaticTables(plan, options), options);
   assert.equal(pages.length, 4); // 10 depths, 5 a page, loop and bailout
+  const hasKey = page => page.shapes.some(s => s.text === "deco gas fits in 40 cu ft");
+  assert.deepEqual(pages.map(hasKey), [false, false, true, true]); // loop cards have no circles
   const file = pdfFile(pages, "cards");
   const start = Number(/startxref\n(\d+)/.exec(file)[1]);
   assert.ok(file.startsWith("xref", start));
