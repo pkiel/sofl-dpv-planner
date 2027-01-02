@@ -19,6 +19,17 @@ The default page: plans scooter (DPV) beach dives in South Florida.
 - **Best days to dive:** the Conditions tab shows the next 7 days at your site, each day's best entry window (Good / Fair / Poor, held for at least 2 hours in daylight, high tide noted) and why. Click a day to load it.
 - **Email alerts:** each diver picks sites, Good or Good-or-Fair, entry hours and dive days, then gets an email the night a window opens up in the next 7 days, a heads-up if one falls apart, and/or a weekly outlook.
 
+## Deco Planner
+
+`/?tool=deco`: decompression schedules for open circuit and CCR. **Not a validated decompression tool.** Check every schedule against [Abysner](https://github.com/NeoTech-Software/Abysner) and another planner before diving it.
+
+- **Planner:** Bühlmann ZH-L16C with gradient factors. Shows the profile with its ceiling, the full schedule, run time, time to surface, CNS and OTU. CCR dives get the schedule on the loop and a bailout from the end of the bottom time.
+- **Multi-level and repetitive dives:** add levels to a dive, and dives after a surface interval. Each dive has its own gases.
+- **Gas needed:** min gas uses the same formula as the DPV planner (a minute at depth, the climb at 10 ft/min to the next gas, a minute to switch) for two divers on open circuit or one on CCR, plus any stops done on that gas. Deco gas counts every minute from its switch on.
+- **Gas switches:** oxygen at 20 ft, 50% at 70, 35/25 and 32% at 120, 21/35 at 190. Any other gas is switched to at its 1.6 ppO2 depth.
+- **Generate pragmatic tables:** A6 cards for a range of depths and bottom times, with the stops evened out into a few rows, as a PDF.
+- **Saved:** named plans, and defaults the page opens with. Both are kept with the account.
+
 Everything runs on free tiers: GitHub Pages (hosting), Supabase Free (logins and database), and keyless public data APIs.
 
 With `shared/config.js` left empty the site runs in **demo mode**: no login, plans saved in the browser only. That's handy for trying it before Supabase is set up.
@@ -134,7 +145,13 @@ supabase/           database setup and the deployed email function
 - `tools/dpv/data/`: saved wrecks, reefs and parking. `scripts/build_*.py` rebuild them
 - `test/`
 
-Panels don't call each other. An action changes the trip and announces it (`shared/lib/events.js`), and each panel redraws itself.
+### Deco Planner (`tools/deco/`)
+- `start.js`: draws the page from one `setup` object after every change. `deco.css`: its styles, loaded with the tool
+- `core/`: pure math. `engine.js` (the port of Abysner's planner), `setup.js` (the form's values, limits and defaults), `plan.js` (dives, schedules and gas), `tables.js` (pragmatic tables), `card.js` and `pdf.js` (the cards)
+- `ui/`: the form, results, chart, tables dialog and saved plans
+- `test/`: `abysner-reference.json` has Abysner's own reference dives, and `example-tables.json` the 190 dives from the original Python table builder. Both must keep passing after any change to the math
+
+In the DPV planner, panels don't call each other. An action changes the trip and announces it (`shared/lib/events.js`), and each panel redraws itself.
 
 For development, run `npm install` once, then:
 - `npx serve` (or any static server) to open the site locally
@@ -159,3 +176,6 @@ no public API, so city GIS data is the source for metered zones.
 
 Crew parking spots: "Park here" saves to the `parking_spots` table (section 10 of `supabase/schema.sql`), visible to
 every member. "Save location" saves to `saved_places` (section 13) the same way. The Google parking panel in Getting there uses the same Maps Embed key as Street View.
+
+## License
+[AGPL-3.0](LICENSE). The Deco Planner's engine is a port of [Abysner](https://github.com/NeoTech-Software/Abysner), which uses that license. If you run a changed copy of this site, share its source too.

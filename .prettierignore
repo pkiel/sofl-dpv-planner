@@ -4,3 +4,4 @@ tools/dpv/data/
 index.html
 package-lock.json
 *.md
+tools/deco/test/*.json

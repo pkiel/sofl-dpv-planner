@@ -11,6 +11,13 @@ export const TOOLS = [
     description: "Routes, conditions, gas and battery",
     icon: "M3 12h11a3.5 3.5 0 0 1 0 7H9m5-7 2.5-4H20a2.5 2.5 0 0 1 0 5h-3",
     load: () => import("../tools/dpv/start.js")
+  },
+  {
+    id: "deco",
+    name: "Deco Planner",
+    description: "Open circuit and CCR schedules, gas and printable tables",
+    icon: "M4 4v5h3l3 10h3v-4h3v-3h3V6h2",
+    load: () => import("../tools/deco/start.js")
   }
 ];
 

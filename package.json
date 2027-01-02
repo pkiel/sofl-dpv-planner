@@ -1,5 +1,6 @@
 {
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "devDependencies": {
     "@eslint/js": "^10.0.0",
